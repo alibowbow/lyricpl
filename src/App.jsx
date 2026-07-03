@@ -293,7 +293,8 @@ export default function App() {
                   onChange={(e) => setBpm(e.target.value)}
                   onBlur={onBpmBlur}
                   className="w-10 bg-transparent text-center font-mono text-sm text-white focus:outline-none"
-                  aria-label="Beats per minute"
+                  aria-label="Beats per minute (estimated)"
+                  title="Estimated tempo (~96 BPM) — no measured BPM is published for this track; adjust freely"
                 />
                 <span className="text-[10px] font-medium uppercase tracking-wide text-white/40">bpm</span>
               </div>

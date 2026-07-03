@@ -197,11 +197,16 @@ export function buildDisplaySegments(line, lineIndex) {
     translationParts[lang] = parts;
   }
 
-  // 4. per-word beats (manual override wins).
-  const allBeats = Array.isArray(timing.wordBeats)
+  // 4. per-word beats (manual override wins), scaled by the section tempo so
+  // dense rap sections advance faster and sung sections linger. tempo > 1 = a
+  // busier delivery (fewer beats held per word); the underlying pulse (BPM) is
+  // unchanged — this only reshapes the per-word feel.
+  const tempo = visual.tempo ?? 1;
+  const baseBeats = Array.isArray(timing.wordBeats)
     ? timing.wordBeats
     : inferWordBeats(words);
-  const tailBeats = timing.tailBeats ?? 0.75;
+  const allBeats = baseBeats.map((b) => b / tempo);
+  const tailBeats = (timing.tailBeats ?? 0.75) / tempo;
 
   return ranges.map(([from, to], segmentIndex) => {
     const segWords = [];
