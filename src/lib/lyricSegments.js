@@ -104,7 +104,7 @@ export function splitBalancedText(text, requestedPartCount, locale = 'en') {
 }
 
 // Count sung syllables in a word. Korean = one syllable per Hangul block;
-// Latin = vowel groups (minus a trailing silent 'e').
+// Latin = vowel groups (minus a trailing silent 'e' or silent '-ed').
 export function countSyllables(word = '') {
   const ko = (String(word).match(/[가-힣]/gu) || []).length;
   if (ko > 0) return ko;
@@ -112,6 +112,8 @@ export function countSyllables(word = '') {
   if (!latin) return 1;
   let groups = (latin.match(/[aeiouy]+/g) || []).length;
   if (groups > 1 && latin.endsWith('e')) groups -= 1; // silent e (come, love)
+  // silent past-tense "-ed" (knocked, passed) — but sounded after t/d (wanted).
+  if (groups > 1 && /ed$/u.test(latin) && !/[td]ed$/u.test(latin)) groups -= 1;
   return Math.max(1, groups);
 }
 
@@ -212,16 +214,21 @@ export function buildDisplaySegments(line, lineIndex) {
     translationParts[lang] = parts;
   }
 
-  // 4. per-word beats (manual override wins), scaled by the section tempo so
-  // dense rap sections advance faster and sung sections linger. tempo > 1 = a
-  // busier delivery (fewer beats held per word); the underlying pulse (BPM) is
-  // unchanged — this only reshapes the per-word feel.
+  // 4. per-word beats. When the storyboard supplies an exact rhythm transcribed
+  // from the score (timing.wordBeats, one entry per word), use it verbatim — it
+  // already encodes the real note/rest lengths, so the `tempo` heuristic must
+  // NOT rescale it. Only the fallback (inferWordBeats) is shaped by `tempo`.
+  // `lead` is the pickup rest before the phrase's first word (score lines only).
   const tempo = visual.tempo ?? 1;
-  const baseBeats = Array.isArray(timing.wordBeats)
-    ? timing.wordBeats
-    : inferWordBeats(words);
-  const allBeats = baseBeats.map((b) => b / tempo);
-  const tailBeats = (timing.tailBeats ?? 0.75) / tempo;
+  const hasScore =
+    Array.isArray(timing.wordBeats) && timing.wordBeats.length === words.length;
+  const allBeats = hasScore
+    ? timing.wordBeats.slice()
+    : inferWordBeats(words).map((b) => b / tempo);
+  const tailBeats = hasScore
+    ? timing.tailBeats ?? 0
+    : (timing.tailBeats ?? 0.75) / tempo;
+  const lead = hasScore ? timing.lead ?? 0 : 0;
 
   return ranges.map(([from, to], segmentIndex) => {
     const segWords = [];
@@ -234,6 +241,7 @@ export function buildDisplaySegments(line, lineIndex) {
     const t = {};
     for (const lang of langs) t[lang] = translationParts[lang][segmentIndex] ?? '';
 
+    const isFirst = segmentIndex === 0;
     const isLast = segmentIndex === segmentCount - 1;
     return {
       id: `${line.id ?? `line-${lineIndex}`}-s${segmentIndex}`,
@@ -253,6 +261,8 @@ export function buildDisplaySegments(line, lineIndex) {
         wordCues: visual.wordCues ?? {},
       },
       timing: {
+        // The leading pickup rest belongs only to the first display chunk.
+        lead: isFirst ? lead : 0,
         wordBeats: allBeats.slice(from, to + 1),
         // Display breaks are for readability ONLY — they must not add time.
         // Inner segments flow straight into the next chunk (0 gap); only the

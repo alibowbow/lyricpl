@@ -24,16 +24,19 @@ export function useLyricTimeline({ segments, lineToSegments, bpm, initialPlaying
   const rafRef = useRef(null);
 
   const segTotal = (seg) => {
-    let s = seg.timing.tailBeats || 0;
+    let s = (seg.timing.lead || 0) + (seg.timing.tailBeats || 0);
     for (const b of seg.timing.wordBeats) s += b;
     return s > 0 ? s : 1;
   };
   const wordAt = (seg, beats) => {
     const wb = seg.timing.wordBeats;
+    const lead = seg.timing.lead || 0;
+    if (beats < lead) return -1; // pickup rest — text is shown but unhighlighted
+    let rem = beats - lead;
     let acc = 0;
     let idx = 0;
     for (let i = 0; i < wb.length; i += 1) {
-      if (beats >= acc) idx = i;
+      if (rem >= acc) idx = i;
       acc += wb[i];
     }
     return Math.min(idx, wb.length - 1);

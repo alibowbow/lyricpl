@@ -8,7 +8,9 @@
 //   intensity   — 0..1 strength of the line's events
 //   wordCues    — { sourceWordIndex: cueType } for mid-line moments (e.g. knock)
 //   display     — { breakAfter, translationParts } segmentation overrides
-//   timing      — { wordBeats, tailBeats } pacing overrides (optional)
+//   timing      — { lead, wordBeats, tailBeats } pacing overrides (optional)
+
+import { LINE_RHYTHM } from './rhythm.js';
 
 export const STORYBOARD = [
   // chorus 1 — empty rainy night, calling out, lost
@@ -84,6 +86,9 @@ export function attachStoryboard(lines) {
 
   return lines.map((line, lineIndex) => {
     const entry = STORYBOARD[lineIndex];
+    // Exact vocal rhythm from the score, where we have it (falls back to the
+    // syllable heuristic in buildDisplaySegments for uncovered lines).
+    const timing = LINE_RHYTHM[lineIndex];
     return {
       ...line,
       id: line.id ?? `line-${lineIndex}`,
@@ -92,6 +97,7 @@ export function attachStoryboard(lines) {
         intensity: 0.6,
         wordCues: {},
         ...entry,
+        ...(timing ? { timing } : {}),
       },
     };
   });

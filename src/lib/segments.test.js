@@ -7,6 +7,7 @@ import {
   STORYBOARD_CUES,
   attachStoryboard,
 } from '../data/storyboard.js';
+import { LINE_RHYTHM } from '../data/rhythm.js';
 import {
   buildAllSegments,
   buildDisplaySegments,
@@ -131,4 +132,34 @@ test('10. visual-event ids are stable and unique per segment/word', () => {
 
 test('visualUnits weights wide glyphs heavier than latin', () => {
   assert.ok(visualUnits('한국어') > visualUnits('abc'));
+});
+
+test('11. score rhythm has one beat per word and sane values', () => {
+  for (const [key, entry] of Object.entries(LINE_RHYTHM)) {
+    const i = Number(key);
+    const words = buildWords(SONG.lines[i]);
+    // The invariant that makes the score take effect: exactly one beat per word.
+    // If this drifts, buildDisplaySegments silently falls back to the heuristic.
+    assert.equal(
+      entry.wordBeats.length,
+      words.length,
+      `line ${i}: ${entry.wordBeats.length} beats for ${words.length} words`,
+    );
+    for (const b of entry.wordBeats) assert.ok(b > 0, `line ${i}: non-positive beat`);
+    assert.ok((entry.lead ?? 0) >= 0, `line ${i}: negative lead`);
+  }
+});
+
+test('12. score timing flows through to segments (lead first, no time lost)', () => {
+  for (const key of Object.keys(LINE_RHYTHM)) {
+    const i = Number(key);
+    const entry = LINE_RHYTHM[i];
+    const segs = buildDisplaySegments(LINES[i], i);
+    // lead sits on the first chunk only; every later chunk starts at 0.
+    assert.equal(segs[0].timing.lead ?? 0, entry.lead ?? 0, `line ${i}: lead moved`);
+    for (const s of segs.slice(1)) assert.equal(s.timing.lead ?? 0, 0, `line ${i}: inner lead`);
+    // the per-word beats survive the display-break split unchanged and in order.
+    const flat = segs.flatMap((s) => s.timing.wordBeats);
+    assert.deepEqual(flat, entry.wordBeats, `line ${i}: word beats altered`);
+  }
 });
