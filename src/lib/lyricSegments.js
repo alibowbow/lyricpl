@@ -254,7 +254,10 @@ export function buildDisplaySegments(line, lineIndex) {
       },
       timing: {
         wordBeats: allBeats.slice(from, to + 1),
-        tailBeats: isLast ? tailBeats : 0.4,
+        // Display breaks are for readability ONLY — they must not add time.
+        // Inner segments flow straight into the next chunk (0 gap); only the
+        // real end of the line carries the inter-line rest.
+        tailBeats: isLast ? tailBeats : 0,
       },
     };
   });
