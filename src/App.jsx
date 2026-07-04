@@ -430,19 +430,6 @@ export default function App() {
             </h1>
             <p className="text-xs font-medium uppercase tracking-[0.25em] text-amber-200/80">{SONG.artist}</p>
           </div>
-          <button
-            type="button"
-            onClick={editMode ? exitEdit : enterEdit}
-            className={`pointer-events-auto absolute right-3 top-3 z-20 flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md transition-colors ${
-              editMode
-                ? 'border-amber-400/60 bg-amber-500/25 text-amber-100'
-                : 'border-white/15 bg-black/40 text-white/85 hover:bg-black/60'
-            }`}
-            aria-label={editMode ? 'Exit rhythm editor' : 'Edit syllable rhythm'}
-          >
-            {editMode ? <X size={13} /> : <Pencil size={13} />}
-            {editMode ? '완료' : '박자 편집'}
-          </button>
         </div>
 
         {/* --- Lyrics (current display segment only) ---
@@ -541,8 +528,8 @@ export default function App() {
 
         {/* --- Controls --- */}
         <div className="relative z-20 flex-shrink-0 px-5 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-1">
-          <div className="mx-auto mb-1.5 flex max-w-xs items-center gap-2">
-            <span className="w-9 text-right text-[11px] font-mono text-white/45">
+          <div className="mx-auto mb-1.5 flex max-w-sm items-center gap-2">
+            <span className="w-8 text-right text-[11px] font-mono text-white/45">
               {String(lineIndex + 1).padStart(2, '0')}
             </span>
             <div className="h-1 flex-grow overflow-hidden rounded-full bg-white/10">
@@ -552,7 +539,20 @@ export default function App() {
                 transition={{ ease: 'easeOut', duration: 0.3 }}
               />
             </div>
-            <span className="w-9 text-left text-[11px] font-mono text-white/45">{String(TOTAL).padStart(2, '0')}</span>
+            <span className="w-8 text-left text-[11px] font-mono text-white/45">{String(TOTAL).padStart(2, '0')}</span>
+            <button
+              type="button"
+              onClick={editMode ? exitEdit : enterEdit}
+              className={`flex flex-shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                editMode
+                  ? 'border-amber-400/60 bg-amber-500/25 text-amber-100'
+                  : 'border-white/15 bg-white/5 text-white/70 hover:bg-white/15 hover:text-white'
+              }`}
+              aria-label={editMode ? 'Exit rhythm editor' : 'Edit syllable rhythm'}
+            >
+              {editMode ? <X size={12} /> : <Pencil size={12} />}
+              {editMode ? '완료' : '박자편집'}
+            </button>
           </div>
 
           <div className="flex justify-center">

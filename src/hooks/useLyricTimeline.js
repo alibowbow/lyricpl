@@ -137,9 +137,9 @@ export function useLyricTimeline({ segments, lineToSegments, bpm, initialPlaying
     () => seekToLine((segRef.current[engine.segIndex]?.lineIndex ?? 0) - 1),
     [seekToLine, engine],
   );
+  // Rewind to the very start WITHOUT forcing playback — if paused, stay paused.
   const restart = useCallback(() => {
     seekToSeg(0);
-    setIsPlaying(true);
   }, [seekToSeg]);
 
   const setLoopLine = useCallback(
