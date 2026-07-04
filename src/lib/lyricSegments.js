@@ -238,10 +238,11 @@ export function buildDisplaySegments(line, lineIndex) {
       for (let k = 0; k < n; k += 1) unitBeatsLine.push(wordBeats[wi] / n);
     });
   }
-  const tailBeats = hasScore
-    ? timing.tailBeats ?? 0
-    : (timing.tailBeats ?? 0.75) / tempo;
-  const lead = timing.lead ?? 0; // score/editor pickup rest; 0 for the heuristic
+  // No inter-line rest by default — lines flow straight into the next so there
+  // is never an inserted gap between transitions (the held final note already
+  // carries any natural spacing). A line can still opt into a tail explicitly.
+  const tailBeats = (timing.tailBeats ?? 0) / (hasScore ? 1 : tempo);
+  const lead = timing.lead ?? 0; // pickup rest only if a line sets one explicitly
 
   return ranges.map(([from, to], segmentIndex) => {
     const segWords = [];
