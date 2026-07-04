@@ -36,17 +36,17 @@ export const STORYBOARD = [
   // post-chorus 1 — "over, over" at the door
   { scene: 'house', cue: 'echo-over', tempo: 1.4, transition: 'dissolve', intensity: 0.6 }, // 16
   { scene: 'house', cue: 'echo-over', tempo: 1.4, transition: 'dissolve', intensity: 0.55 }, // 17
-  { scene: 'house', cue: 'love-fade', transition: 'warm-fade', intensity: 0.55, display: { breakAfter: [3] } }, // 18
-  { scene: 'house', cue: 'door-open', transition: 'light-wipe', intensity: 0.7, display: { breakAfter: [4] }, wordCues: { 7: 'knock' } }, // 19
+  { scene: 'house', cue: 'love-fade', tempo: 0.9, transition: 'warm-fade', intensity: 0.55, display: { breakAfter: [3] } }, // 18
+  { scene: 'house', cue: 'door-open', tempo: 0.9, transition: 'light-wipe', intensity: 0.7, display: { breakAfter: [4] }, wordCues: { 7: 'knock' } }, // 19
 
   // rap — knocking, blood, neon, smoke
-  { scene: 'house', cue: 'knock', tempo: 1.5, transition: 'light-wipe', intensity: 0.9, display: { breakAfter: [2] }, wordCues: { 0: 'knock', 2: 'knock' } }, // 20
+  { scene: 'house', cue: 'knock', tempo: 1.65, transition: 'light-wipe', intensity: 0.9, display: { breakAfter: [2] }, wordCues: { 0: 'knock', 2: 'knock' } }, // 20
   { scene: 'neon', cue: 'blood-pulse', tempo: 1.6, transition: 'flash-cut', intensity: 0.8, wordCues: { 1: 'blood-pulse' } }, // 21
   { scene: 'vigil', cue: 'phone-check', tempo: 1.6, transition: 'dissolve', intensity: 0.55 }, // 22 — watching from across the road
-  { scene: 'puddle', cue: 'question', tempo: 1.6, transition: 'rain-wipe', intensity: 0.6, display: { breakAfter: [4] } }, // 23 — asking his reflection
-  { scene: 'rooftop', cue: 'ghost-trail', tempo: 1.6, transition: 'dissolve', intensity: 0.6, display: { breakAfter: [2] } }, // 24
-  { scene: 'flashbeam', cue: 'dust-beam', tempo: 1.6, transition: 'light-wipe', intensity: 0.6, display: { breakAfter: [3] } }, // 25 — dust in the flashlight
-  { scene: 'storm', cue: 'smoke', tempo: 1.6, transition: 'rain-wipe', intensity: 0.65, display: { breakAfter: [3] } }, // 26
+  { scene: 'puddle', cue: 'question', tempo: 1.85, transition: 'rain-wipe', intensity: 0.6, display: { breakAfter: [4] } }, // 23 — asking his reflection
+  { scene: 'rooftop', cue: 'ghost-trail', tempo: 1.85, transition: 'dissolve', intensity: 0.6, display: { breakAfter: [2] } }, // 24
+  { scene: 'flashbeam', cue: 'dust-beam', tempo: 1.85, transition: 'light-wipe', intensity: 0.6, display: { breakAfter: [3] } }, // 25 — dust in the flashlight
+  { scene: 'storm', cue: 'smoke', tempo: 1.85, transition: 'rain-wipe', intensity: 0.65, display: { breakAfter: [3] } }, // 26
   { scene: 'storm', cue: 'metaphor-distort', tempo: 1.6, transition: 'flash-cut', intensity: 0.6 }, // 27
 
   // chorus 3 — the journey back: booth, train, bridge, taxi, hillside steps
@@ -60,8 +60,8 @@ export const STORYBOARD = [
   // post-chorus 2 — back at the door
   { scene: 'house', cue: 'echo-over', tempo: 1.4, transition: 'dissolve', intensity: 0.6 }, // 34
   { scene: 'house', cue: 'echo-over', tempo: 1.4, transition: 'dissolve', intensity: 0.55 }, // 35
-  { scene: 'house', cue: 'love-fade', transition: 'warm-fade', intensity: 0.55, display: { breakAfter: [3] } }, // 36
-  { scene: 'house', cue: 'door-open', transition: 'light-wipe', intensity: 0.7, display: { breakAfter: [4] }, wordCues: { 7: 'knock' } }, // 37
+  { scene: 'house', cue: 'love-fade', tempo: 0.9, transition: 'warm-fade', intensity: 0.55, display: { breakAfter: [3] } }, // 36
+  { scene: 'house', cue: 'door-open', tempo: 0.9, transition: 'light-wipe', intensity: 0.7, display: { breakAfter: [4] }, wordCues: { 7: 'knock' } }, // 37
 
   // bridge / final rap — heartbeat, cliff, hurt, savior
   { scene: 'house', cue: 'heartbeat-knock', tempo: 1.45, transition: 'light-wipe', intensity: 0.95, display: { breakAfter: [4] }, wordCues: { 0: 'heartbeat-knock', 1: 'heartbeat-knock' } }, // 38
