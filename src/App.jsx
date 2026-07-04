@@ -252,7 +252,7 @@ export default function App() {
     previousLine,
     restart,
     setLoopLine,
-  } = useLyricTimeline({ segments, lineToSegments, bpm: clampBpm(bpm), initialPlaying: true });
+  } = useLyricTimeline({ segments, lineToSegments, bpm: clampBpm(bpm), initialPlaying: false });
 
   // Nudge the tempo by a fine step (kept clamped + rounded to 0.1).
   const stepBpm = useCallback((delta) => {
