@@ -485,7 +485,7 @@ const OVER = [L_OVER5, L_OVER4, L_NEVERLOVE];
 export const SONG = {
   title: 'Come Over',
   artist: 'BTS',
-  defaultBpm: 96,
+  defaultBpm: 95,
   lines: [
     ...CHORUS, // chorus 1
     L_BABY, L_BURY, L_LATE, L_RESTART, // verse 1

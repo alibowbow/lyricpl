@@ -12,12 +12,12 @@
 
 export const STORYBOARD = [
   // chorus 1 — empty rainy night, calling out, lost
-  { scene: 'street', cue: 'night-fall', transition: 'warm-fade', intensity: 0.5, display: { breakAfter: [4] } }, // 0
-  { scene: 'alley', cue: 'lost-drift', transition: 'dissolve', intensity: 0.5 }, // 1 — the back alley
-  { scene: 'crossroad', cue: 'lost-echo', transition: 'dissolve', intensity: 0.55 }, // 2 — the fork with no answer
-  { scene: 'room', cue: 'apology', transition: 'warm-fade', intensity: 0.55, display: { breakAfter: [5] } }, // 3
-  { scene: 'overpass', cue: 'lost-drift', transition: 'dissolve', intensity: 0.5 }, // 4 — traffic streaming below
-  { scene: 'busstop', cue: 'approach-door', transition: 'light-wipe', intensity: 0.6 }, // 5 — the bus that never comes
+  { scene: 'street', cue: 'night-fall', tempo: 1.3, transition: 'warm-fade', intensity: 0.5, display: { breakAfter: [4] } }, // 0
+  { scene: 'alley', cue: 'lost-drift', tempo: 1.8, transition: 'dissolve', intensity: 0.5 }, // 1 — the back alley
+  { scene: 'crossroad', cue: 'lost-echo', tempo: 1.8, transition: 'dissolve', intensity: 0.55 }, // 2 — the fork with no answer
+  { scene: 'room', cue: 'apology', tempo: 1.3, transition: 'warm-fade', intensity: 0.55, display: { breakAfter: [5] } }, // 3
+  { scene: 'overpass', cue: 'lost-drift', tempo: 1.8, transition: 'dissolve', intensity: 0.5 }, // 4 — traffic streaming below
+  { scene: 'busstop', cue: 'approach-door', tempo: 1.7, transition: 'light-wipe', intensity: 0.6 }, // 5 — the bus that never comes
 
   // verse 1 — alone, phone glow, time passed, burying memories
   { scene: 'room', cue: 'phone-glow', transition: 'warm-fade', intensity: 0.55, display: { breakAfter: [5] } }, // 6
@@ -26,16 +26,16 @@ export const STORYBOARD = [
   { scene: 'bench', cue: 'rewind-restart', transition: 'warm-fade', intensity: 0.6, display: { breakAfter: [2] } }, // 9 — the two of them, remembered
 
   // chorus 2 — out walking the city
-  { scene: 'citywalk', cue: 'night-fall', transition: 'dissolve', intensity: 0.5, display: { breakAfter: [4] } }, // 10
-  { scene: 'store', cue: 'lost-drift', transition: 'dissolve', intensity: 0.5 }, // 11 — the last lit storefront
-  { scene: 'platform', cue: 'lost-echo', transition: 'dissolve', intensity: 0.55 }, // 12 — the express passes him by
-  { scene: 'window', cue: 'apology', transition: 'warm-fade', intensity: 0.55, display: { breakAfter: [5] } }, // 13 — rain down the glass
-  { scene: 'house', cue: 'approach-door', transition: 'light-wipe', intensity: 0.65 }, // 14
-  { scene: 'house', cue: 'arrive-door', transition: 'light-wipe', intensity: 0.7 }, // 15
+  { scene: 'citywalk', cue: 'night-fall', tempo: 1.3, transition: 'dissolve', intensity: 0.5, display: { breakAfter: [4] } }, // 10
+  { scene: 'store', cue: 'lost-drift', tempo: 1.8, transition: 'dissolve', intensity: 0.5 }, // 11 — the last lit storefront
+  { scene: 'platform', cue: 'lost-echo', tempo: 1.8, transition: 'dissolve', intensity: 0.55 }, // 12 — the express passes him by
+  { scene: 'window', cue: 'apology', tempo: 1.3, transition: 'warm-fade', intensity: 0.55, display: { breakAfter: [5] } }, // 13 — rain down the glass
+  { scene: 'house', cue: 'approach-door', tempo: 1.5, transition: 'light-wipe', intensity: 0.65 }, // 14
+  { scene: 'house', cue: 'arrive-door', tempo: 1.5, transition: 'light-wipe', intensity: 0.7 }, // 15
 
   // post-chorus 1 — "over, over" at the door
-  { scene: 'house', cue: 'echo-over', transition: 'dissolve', intensity: 0.6 }, // 16
-  { scene: 'house', cue: 'echo-over', transition: 'dissolve', intensity: 0.55 }, // 17
+  { scene: 'house', cue: 'echo-over', tempo: 1.4, transition: 'dissolve', intensity: 0.6 }, // 16
+  { scene: 'house', cue: 'echo-over', tempo: 1.4, transition: 'dissolve', intensity: 0.55 }, // 17
   { scene: 'house', cue: 'love-fade', transition: 'warm-fade', intensity: 0.55, display: { breakAfter: [3] } }, // 18
   { scene: 'house', cue: 'door-open', transition: 'light-wipe', intensity: 0.7, display: { breakAfter: [4] }, wordCues: { 7: 'knock' } }, // 19
 
@@ -50,16 +50,16 @@ export const STORYBOARD = [
   { scene: 'storm', cue: 'metaphor-distort', tempo: 1.6, transition: 'flash-cut', intensity: 0.6 }, // 27
 
   // chorus 3 — the journey back: booth, train, bridge, taxi, hillside steps
-  { scene: 'phonebooth', cue: 'phone-glow', transition: 'dissolve', intensity: 0.5, display: { breakAfter: [4] } }, // 28 — calling from the booth
-  { scene: 'train', cue: 'lost-drift', transition: 'dissolve', intensity: 0.5 }, // 29
-  { scene: 'bridge', cue: 'lost-echo', transition: 'dissolve', intensity: 0.55 }, // 30 — crossing the river to her side
-  { scene: 'taxi', cue: 'apology-reflection', transition: 'warm-fade', intensity: 0.55, display: { breakAfter: [5] } }, // 31 — bowed in the back seat
-  { scene: 'stairs', cue: 'return-route', transition: 'light-wipe', intensity: 0.55 }, // 32 — climbing to her neighbourhood
-  { scene: 'house', cue: 'approach-door', transition: 'light-wipe', intensity: 0.65 }, // 33
+  { scene: 'phonebooth', cue: 'phone-glow', tempo: 1.3, transition: 'dissolve', intensity: 0.5, display: { breakAfter: [4] } }, // 28 — calling from the booth
+  { scene: 'train', cue: 'lost-drift', tempo: 1.8, transition: 'dissolve', intensity: 0.5 }, // 29
+  { scene: 'bridge', cue: 'lost-echo', tempo: 1.8, transition: 'dissolve', intensity: 0.55 }, // 30 — crossing the river to her side
+  { scene: 'taxi', cue: 'apology-reflection', tempo: 1.3, transition: 'warm-fade', intensity: 0.55, display: { breakAfter: [5] } }, // 31 — bowed in the back seat
+  { scene: 'stairs', cue: 'return-route', tempo: 1.7, transition: 'light-wipe', intensity: 0.55 }, // 32 — climbing to her neighbourhood
+  { scene: 'house', cue: 'approach-door', tempo: 1.5, transition: 'light-wipe', intensity: 0.65 }, // 33
 
   // post-chorus 2 — back at the door
-  { scene: 'house', cue: 'echo-over', transition: 'dissolve', intensity: 0.6 }, // 34
-  { scene: 'house', cue: 'echo-over', transition: 'dissolve', intensity: 0.55 }, // 35
+  { scene: 'house', cue: 'echo-over', tempo: 1.4, transition: 'dissolve', intensity: 0.6 }, // 34
+  { scene: 'house', cue: 'echo-over', tempo: 1.4, transition: 'dissolve', intensity: 0.55 }, // 35
   { scene: 'house', cue: 'love-fade', transition: 'warm-fade', intensity: 0.55, display: { breakAfter: [3] } }, // 36
   { scene: 'house', cue: 'door-open', transition: 'light-wipe', intensity: 0.7, display: { breakAfter: [4] }, wordCues: { 7: 'knock' } }, // 37
 
