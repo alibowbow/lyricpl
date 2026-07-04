@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Play, Pause, RotateCcw, SkipBack, SkipForward, Music4 } from 'lucide-react';
+import { Play, Pause, RotateCcw, SkipBack, SkipForward, Minus, Plus } from 'lucide-react';
 import ComeOverVisuals from './components/ComeOverVisuals.jsx';
 import { SONG, TRANSLATION_LANGS, RTL_LANGS } from './data/lyrics.js';
 import { attachStoryboard } from './data/storyboard.js';
@@ -15,7 +15,13 @@ const TOTAL = SONG.lines.length;
 // scrolls on small screens, so nothing gets cut — and nothing is deleted.
 const GRID_LANGS = TRANSLATION_LANGS.filter((c) => c !== 'EN');
 
-const clampBpm = (v) => Math.min(200, Math.max(40, parseInt(v, 10) || SONG.defaultBpm));
+// Fine-grained tempo: accept decimals and clamp to 0.1 precision so users can
+// nudge the sync by ear against the real recording.
+const clampBpm = (v) => {
+  const n = parseFloat(v);
+  if (!Number.isFinite(n)) return SONG.defaultBpm;
+  return Math.min(220, Math.max(40, Math.round(n * 10) / 10));
+};
 
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(
@@ -93,7 +99,12 @@ export default function App() {
     nextLine,
     previousLine,
     restart,
-  } = useLyricTimeline({ segments, lineToSegments, bpm, initialPlaying: true });
+  } = useLyricTimeline({ segments, lineToSegments, bpm: clampBpm(bpm), initialPlaying: true });
+
+  // Nudge the tempo by a fine step (kept clamped + rounded to 0.1).
+  const stepBpm = useCallback((delta) => {
+    setBpm((b) => clampBpm((parseFloat(b) || SONG.defaultBpm) + delta));
+  }, []);
 
   // A semantic event for the canvas: word-level cue → line cue (on word 0) →
   // generic "beat". The id changes per segment/word so repeats still register.
@@ -116,7 +127,8 @@ export default function App() {
     setVisualKey((k) => k + 1);
   }, [restart]);
 
-  // Keyboard: space = play/pause, ←/→ = prev/next LINE, R = restart.
+  // Keyboard: space = play/pause, ←/→ = prev/next LINE, ↑/↓ = fine BPM
+  // (±0.5, or ±0.1 with Shift), R = restart.
   useEffect(() => {
     const onKey = (e) => {
       if (e.target.tagName === 'INPUT') return;
@@ -127,13 +139,19 @@ export default function App() {
         nextLine();
       } else if (e.code === 'ArrowLeft') {
         previousLine();
+      } else if (e.code === 'ArrowUp') {
+        e.preventDefault();
+        stepBpm(e.shiftKey ? 0.1 : 0.5);
+      } else if (e.code === 'ArrowDown') {
+        e.preventDefault();
+        stepBpm(e.shiftKey ? -0.1 : -0.5);
       } else if (e.code === 'KeyR') {
         fullRestart();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [setIsPlaying, nextLine, previousLine, fullRestart]);
+  }, [setIsPlaying, nextLine, previousLine, fullRestart, stepBpm]);
 
   const onBpmBlur = (e) => setBpm(clampBpm(e.target.value));
 
@@ -285,18 +303,35 @@ export default function App() {
                 <RotateCcw size={17} />
               </button>
               <div className="mx-1 h-6 w-px bg-white/15" />
-              <div className="flex items-center gap-1.5">
-                <Music4 className="text-white/55" size={17} />
+              <div className="flex items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => stepBpm(-0.5)}
+                  className="flex h-7 w-6 items-center justify-center rounded-md text-white/60 transition-colors hover:bg-white/10 hover:text-white active:bg-white/20"
+                  aria-label="Decrease tempo by 0.5 BPM"
+                >
+                  <Minus size={14} />
+                </button>
                 <input
                   type="number"
+                  step="0.5"
+                  inputMode="decimal"
                   value={bpm}
                   onChange={(e) => setBpm(e.target.value)}
                   onBlur={onBpmBlur}
-                  className="w-10 bg-transparent text-center font-mono text-sm text-white focus:outline-none"
+                  className="w-11 bg-transparent text-center font-mono text-sm tabular-nums text-white focus:outline-none"
                   aria-label="Beats per minute"
-                  title="Tempo ♩ = 95 BPM, from the official Come Over sheet music (key of B minor, 4/4); adjust freely"
+                  title="Tempo ♩ = 95 BPM, from the official Come Over sheet music (B minor, 4/4). Fine-tune with − / +, by typing a decimal, or ↑ / ↓ (hold Shift for 0.1) to match the recording."
                 />
-                <span className="text-[10px] font-medium uppercase tracking-wide text-white/40">bpm</span>
+                <button
+                  type="button"
+                  onClick={() => stepBpm(0.5)}
+                  className="flex h-7 w-6 items-center justify-center rounded-md text-white/60 transition-colors hover:bg-white/10 hover:text-white active:bg-white/20"
+                  aria-label="Increase tempo by 0.5 BPM"
+                >
+                  <Plus size={14} />
+                </button>
+                <span className="ml-0.5 text-[10px] font-medium uppercase tracking-wide text-white/40">bpm</span>
               </div>
             </div>
           </div>

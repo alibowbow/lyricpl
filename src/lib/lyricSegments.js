@@ -103,16 +103,31 @@ export function splitBalancedText(text, requestedPartCount, locale = 'en') {
   return result.map((part) => part.trim()).filter(Boolean);
 }
 
-// Per-word beat estimate (punctuation = a small breath, long/last word = hold).
+// Count sung syllables in a word. Korean = one syllable per Hangul block;
+// Latin = vowel groups (minus a trailing silent 'e').
+export function countSyllables(word = '') {
+  const ko = (String(word).match(/[가-힣]/gu) || []).length;
+  if (ko > 0) return ko;
+  const latin = String(word).toLowerCase().replace(/[^a-z]/g, '');
+  if (!latin) return 1;
+  let groups = (latin.match(/[aeiouy]+/g) || []).length;
+  if (groups > 1 && latin.endsWith('e')) groups -= 1; // silent e (come, love)
+  return Math.max(1, groups);
+}
+
+// Per-word beats read the way the sheet music notates the vocal: each syllable
+// is roughly an eighth note (½ beat), with a small breath after punctuation and
+// the final word of a phrase held. Section `tempo` (rap → sixteenths) scales
+// this further. Far closer to the real rhythm than a flat one-beat-per-word.
 export function inferWordBeats(words) {
+  const n = words.length;
   return words.map((word, index) => {
     const value = word.o ?? '';
-    let beats = 1;
-    if (/[,，、]$/u.test(value)) beats += 0.25;
-    if (/[.!?。！？…]$/u.test(value)) beats += 0.6;
-    if (visualUnits(value) >= 8) beats += 0.25;
-    if (index === words.length - 1) beats += 0.75;
-    return beats;
+    let beats = 0.5 * countSyllables(value); // eighth-note flow
+    if (/[,，、]$/u.test(value)) beats += 0.25; // comma breath
+    if (/[.!?。！？…]$/u.test(value)) beats += 0.5; // fuller stop
+    if (index === n - 1) beats += 0.5; // final word held
+    return Math.max(0.5, beats);
   });
 }
 
