@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Play, Pause, RotateCcw, SkipBack, SkipForward, Minus, Plus } from 'lucide-react';
+import { Play, Pause, RotateCcw, SkipBack, SkipForward, Minus, Plus, Pencil, X, Download, Copy, Repeat } from 'lucide-react';
 import ComeOverVisuals from './components/ComeOverVisuals.jsx';
 import { SONG, TRANSLATION_LANGS, RTL_LANGS } from './data/lyrics.js';
 import { attachStoryboard } from './data/storyboard.js';
@@ -63,19 +63,140 @@ function FitLine({ text, dir, className, style, minPx, maxPx }) {
   );
 }
 
-// A karaoke row (word spans) that also auto-fits to a single line.
-function KaraokeLine({ words, upTo, color, dim, reduced, fitKey, className, style, minPx, maxPx, pick }) {
+// A karaoke row that auto-fits to a single line. `items` are the atoms it
+// lights left-to-right up to `upTo`; `pick` reads an atom's text and
+// `spaceBefore` decides whether a space precedes it (syllables inside a word
+// have none; whole words are always spaced).
+function KaraokeLine({ items, upTo, color, dim, reduced, fitKey, className, style, minPx, maxPx, pick, spaceBefore }) {
   const ref = useFitSingleLine(fitKey, { minPx, maxPx });
   return (
     <p ref={ref} className={`lyric-single-line ${className}`} style={style}>
-      {words.map((w, i) => (
+      {items.map((it, i) => (
         <React.Fragment key={i}>
-          {i > 0 ? ' ' : null}
-          <Word text={pick(w)} on={i <= upTo} color={color} dim={dim} reduced={reduced} />
+          {spaceBefore(it, i) ? ' ' : null}
+          <Word text={pick(it)} on={i <= upTo} color={color} dim={dim} reduced={reduced} />
         </React.Fragment>
       ))}
     </p>
   );
+}
+const unitSpace = (u) => u.spaceBefore;
+const wordSpace = (_w, i) => i > 0;
+
+const EDITS_KEY = 'lyricpl:rhythmEdits';
+const round3 = (n) => Math.round(n * 1000) / 1000;
+
+// A tiny square +/- stepper button.
+const Step = ({ onClick, children, label }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-label={label}
+    className="flex h-6 w-6 items-center justify-center rounded bg-white/12 text-white/85 transition-colors hover:bg-white/25 active:bg-amber-400/40"
+  >
+    {children}
+  </button>
+);
+
+// The syllable-rhythm editor: tune each syllable's fill duration (in beats) for
+// one line at a time while it loops. Purely presentational — all state lives in
+// App; every control is a callback.
+function RhythmEditor({
+  lineIndex, timing, activeUnit, edited, editedCount, isPlaying,
+  onPrev, onNext, onTogglePlay, onAdjustLead, onAdjustSyllable, onReset, onExport,
+}) {
+  const total = timing.beats.reduce((a, b) => a + b, timing.lead || 0);
+  return (
+    <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto border-t border-amber-400/20 pt-2">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <button type="button" onClick={onPrev} aria-label="Previous line" className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-white/8 text-white/70 hover:bg-white/15">
+          <SkipBack size={16} />
+        </button>
+        <div className="min-w-0 flex-1 text-center">
+          <div className="text-[10px] font-medium uppercase tracking-wide text-amber-200/70">
+            줄 {lineIndex + 1} / {TOTAL}{edited ? ' · 수정됨' : ''} · {total.toFixed(2)}박
+          </div>
+        </div>
+        <button type="button" onClick={onNext} aria-label="Next line" className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-white/8 text-white/70 hover:bg-white/15">
+          <SkipForward size={16} />
+        </button>
+      </div>
+
+      <div className="mb-2.5 flex items-center justify-center gap-3 text-[11px] text-white/75">
+        <div className="flex items-center gap-1">
+          <span className="text-white/50">리드</span>
+          <Step onClick={() => onAdjustLead(-0.125)} label="Decrease lead">−</Step>
+          <span className="w-9 text-center font-mono tabular-nums text-amber-200">{(timing.lead || 0).toFixed(3)}</span>
+          <Step onClick={() => onAdjustLead(0.125)} label="Increase lead">+</Step>
+        </div>
+        <button type="button" onClick={onTogglePlay} className="flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-white/85 hover:bg-white/20" aria-label={isPlaying ? 'Pause loop' : 'Play loop'}>
+          {isPlaying ? <Pause size={13} /> : <Play size={13} />}<Repeat size={12} />
+        </button>
+        <button type="button" onClick={onReset} className="rounded-full bg-white/10 px-2.5 py-1 text-white/70 hover:bg-white/20">리셋</button>
+      </div>
+
+      <div className="flex flex-wrap content-start justify-center gap-1.5 pb-1">
+        {timing.units.map((text, i) => (
+          <div
+            key={i}
+            className={`flex flex-col items-center rounded-lg border px-1.5 pb-1 pt-0.5 transition-colors ${
+              i === activeUnit ? 'border-amber-400 bg-amber-400/20' : 'border-white/12 bg-white/5'
+            }`}
+          >
+            <span className="text-[15px] font-bold leading-tight text-white">{text}</span>
+            <span className="my-0.5 font-mono text-[10px] leading-none tabular-nums text-amber-200/85">
+              {timing.beats[i].toFixed(3)}
+            </span>
+            <div className="flex gap-1">
+              <Step onClick={() => onAdjustSyllable(i, -0.125)} label={`Shorten syllable ${i + 1}`}>−</Step>
+              <Step onClick={() => onAdjustSyllable(i, 0.125)} label={`Lengthen syllable ${i + 1}`}>+</Step>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-3 flex items-center justify-center">
+        <button type="button" onClick={onExport} className="flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-[12px] font-semibold text-amber-100 hover:bg-amber-500/25">
+          <Download size={13} /> 내보내기 {editedCount > 0 ? `(${editedCount})` : ''}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Gather one whole lyric line's current syllable units + beats + lead by
+// concatenating its display segments (which already reflect any active edits).
+function lineTimingFrom(segments, lineToSegments, lineIndex) {
+  const segIdxs = lineToSegments[lineIndex] ?? [];
+  const units = [];
+  const beats = [];
+  let lead = 0;
+  segIdxs.forEach((si, k) => {
+    const seg = segments[si];
+    if (!seg) return;
+    if (k === 0) lead = seg.timing.lead || 0;
+    seg.units.forEach((u, j) => {
+      units.push(u.text);
+      beats.push(seg.timing.unitBeats[j]);
+    });
+  });
+  return { units, beats, lead };
+}
+
+// Serialize the runtime edits into a paste-ready rhythmEdits.js module body.
+function editsToModule(edits) {
+  const keys = Object.keys(edits).map(Number).sort((a, b) => a - b);
+  if (!keys.length) return 'export const RHYTHM_EDITS = {};\n';
+  const body = keys
+    .map((k) => {
+      const e = edits[k];
+      const parts = [];
+      if (e.lead) parts.push(`lead: ${e.lead}`);
+      parts.push(`syllableBeats: [${e.syllableBeats.join(', ')}]`);
+      return `  ${k}: { ${parts.join(', ')} },`;
+    })
+    .join('\n');
+  return `export const RHYTHM_EDITS = {\n${body}\n};\n`;
 }
 
 export default function App() {
@@ -83,14 +204,45 @@ export default function App() {
   const [visualKey, setVisualKey] = useState(0);
   const reduced = usePrefersReducedMotion();
 
+  // --- Rhythm editor state -------------------------------------------------
+  const [editMode, setEditMode] = useState(false);
+  const [editLine, setEditLine] = useState(0);
+  const [showExport, setShowExport] = useState(false);
+  // Per-line syllable-timing overrides: { [lineIndex]: { lead, syllableBeats } }.
+  const [edits, setEdits] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(EDITS_KEY) || '{}') || {};
+    } catch {
+      return {};
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(EDITS_KEY, JSON.stringify(edits));
+    } catch {
+      /* storage unavailable — edits stay in memory */
+    }
+  }, [edits]);
+
   const lines = useMemo(() => attachStoryboard(SONG.lines), []);
-  const { segments, lineToSegments } = useMemo(() => buildAllSegments(lines), [lines]);
+  // Fold the live edits into the lines before segmenting so tuning is instant.
+  const editedLines = useMemo(() => {
+    if (!edits || !Object.keys(edits).length) return lines;
+    return lines.map((line, i) =>
+      edits[i]
+        ? { ...line, visual: { ...line.visual, timing: { ...line.visual.timing, ...edits[i] } } }
+        : line,
+    );
+  }, [lines, edits]);
+  const { segments, lineToSegments } = useMemo(() => buildAllSegments(editedLines), [editedLines]);
 
   const {
     segment,
+    segmentIndex,
     lineIndex,
-    wordIndex,
+    unitIndex,
     sourceWordIndex,
+    wordIndexInSegment,
     segmentProgress,
     songProgress,
     isPlaying,
@@ -99,6 +251,7 @@ export default function App() {
     nextLine,
     previousLine,
     restart,
+    setLoopLine,
   } = useLyricTimeline({ segments, lineToSegments, bpm: clampBpm(bpm), initialPlaying: true });
 
   // Nudge the tempo by a fine step (kept clamped + rounded to 0.1).
@@ -106,21 +259,100 @@ export default function App() {
     setBpm((b) => clampBpm((parseFloat(b) || SONG.defaultBpm) + delta));
   }, []);
 
+  // --- Rhythm editor: current line's units/beats/lead (reflects live edits) --
+  const editTiming = useMemo(
+    () => lineTimingFrom(segments, lineToSegments, editLine),
+    [segments, lineToSegments, editLine],
+  );
+  // Which syllable of the edited line is lit right now (for the chip highlight).
+  const activeUnitInLine = useMemo(() => {
+    if (!editMode || unitIndex < 0) return -1;
+    const segIdxs = lineToSegments[editLine] ?? [];
+    const pos = segIdxs.indexOf(segmentIndex);
+    if (pos < 0) return -1;
+    let n = unitIndex;
+    for (let i = 0; i < pos; i += 1) n += segments[segIdxs[i]]?.units.length ?? 0;
+    return n;
+  }, [editMode, unitIndex, segmentIndex, editLine, segments, lineToSegments]);
+
+  const writeLine = useCallback((li, next) => {
+    setEdits((prev) => ({ ...prev, [li]: next }));
+  }, []);
+  const adjustSyllable = useCallback((i, delta) => {
+    const beats = editTiming.beats.slice();
+    beats[i] = Math.max(0.125, round3((beats[i] ?? 0.5) + delta));
+    writeLine(editLine, { lead: round3(editTiming.lead), syllableBeats: beats });
+  }, [editTiming, editLine, writeLine]);
+  const adjustLead = useCallback((delta) => {
+    const lead = Math.max(0, round3(editTiming.lead + delta));
+    writeLine(editLine, { lead, syllableBeats: editTiming.beats.slice() });
+  }, [editTiming, editLine, writeLine]);
+  const resetLine = useCallback(() => {
+    setEdits((prev) => {
+      const next = { ...prev };
+      delete next[editLine];
+      return next;
+    });
+  }, [editLine]);
+
+  const gotoEditLine = useCallback((delta) => {
+    const next = (editLine + delta + TOTAL) % TOTAL;
+    setEditLine(next);
+    seekToLine(next);
+    setLoopLine(next);
+    setIsPlaying(true);
+  }, [editLine, seekToLine, setLoopLine, setIsPlaying]);
+  const enterEdit = useCallback(() => {
+    setEditMode(true);
+    setEditLine(lineIndex);
+    seekToLine(lineIndex);
+    setLoopLine(lineIndex);
+    setIsPlaying(true);
+  }, [lineIndex, seekToLine, setLoopLine, setIsPlaying]);
+  const exitEdit = useCallback(() => {
+    setEditMode(false);
+    setShowExport(false);
+    setLoopLine(null);
+  }, [setLoopLine]);
+  const copyExport = useCallback(() => {
+    try {
+      navigator.clipboard?.writeText(editsToModule(edits));
+    } catch {
+      /* clipboard blocked — the textarea is still selectable */
+    }
+  }, [edits]);
+  const downloadExport = useCallback(() => {
+    try {
+      const blob = new Blob([editsToModule(edits)], { type: 'text/javascript' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'rhythmEdits.js';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      /* download unavailable */
+    }
+  }, [edits]);
+
   // A semantic event for the canvas: word-level cue → line cue (on word 0) →
   // generic "beat". The id changes per segment/word so repeats still register.
   const visualEvent = useMemo(() => {
     if (!segment) return null;
     const cue =
       segment.visual.wordCues?.[sourceWordIndex] ??
-      (wordIndex === 0 ? segment.visual.cue : 'beat');
+      (unitIndex === 0 ? segment.visual.cue : 'beat');
+    // Keyed by WORD (not syllable) so the canvas still pulses once per word even
+    // though the karaoke fill now advances syllable-by-syllable. `wordIndex` is
+    // the segment-local word index the canvas uses to detect a line's start.
     return {
-      id: `${segment.id}:${wordIndex}:${cue}`,
+      id: `${segment.id}:${sourceWordIndex}:${cue}`,
       type: cue,
       intensity: segment.visual.intensity ?? 0.6,
-      wordIndex,
+      wordIndex: wordIndexInSegment,
       sourceWordIndex,
     };
-  }, [segment, wordIndex, sourceWordIndex]);
+  }, [segment, unitIndex, sourceWordIndex, wordIndexInSegment]);
 
   const fullRestart = useCallback(() => {
     restart();
@@ -131,14 +363,16 @@ export default function App() {
   // (±0.5, or ±0.1 with Shift), R = restart.
   useEffect(() => {
     const onKey = (e) => {
-      if (e.target.tagName === 'INPUT') return;
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
       if (e.code === 'Space') {
         e.preventDefault();
         setIsPlaying((p) => !p);
       } else if (e.code === 'ArrowRight') {
-        nextLine();
+        if (editMode) gotoEditLine(1);
+        else nextLine();
       } else if (e.code === 'ArrowLeft') {
-        previousLine();
+        if (editMode) gotoEditLine(-1);
+        else previousLine();
       } else if (e.code === 'ArrowUp') {
         e.preventDefault();
         stepBpm(e.shiftKey ? 0.1 : 0.5);
@@ -151,7 +385,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [setIsPlaying, nextLine, previousLine, fullRestart, stepBpm]);
+  }, [setIsPlaying, nextLine, previousLine, fullRestart, stepBpm, editMode, gotoEditLine]);
 
   const onBpmBlur = (e) => setBpm(clampBpm(e.target.value));
 
@@ -196,6 +430,19 @@ export default function App() {
             </h1>
             <p className="text-xs font-medium uppercase tracking-[0.25em] text-amber-200/80">{SONG.artist}</p>
           </div>
+          <button
+            type="button"
+            onClick={editMode ? exitEdit : enterEdit}
+            className={`pointer-events-auto absolute right-3 top-3 z-20 flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md transition-colors ${
+              editMode
+                ? 'border-amber-400/60 bg-amber-500/25 text-amber-100'
+                : 'border-white/15 bg-black/40 text-white/85 hover:bg-black/60'
+            }`}
+            aria-label={editMode ? 'Exit rhythm editor' : 'Edit syllable rhythm'}
+          >
+            {editMode ? <X size={13} /> : <Pencil size={13} />}
+            {editMode ? '완료' : '박자 편집'}
+          </button>
         </div>
 
         {/* --- Lyrics (current display segment only) ---
@@ -214,26 +461,28 @@ export default function App() {
                 {segment && (
                   <>
                     <KaraokeLine
-                      words={segment.words}
-                      upTo={wordIndex}
+                      items={segment.units}
+                      upTo={unitIndex}
                       color={SUNG}
                       dim="rgba(255,255,255,0.8)"
                       reduced={reduced}
                       fitKey={segment.o}
-                      pick={(w) => w.o}
+                      pick={(u) => u.text}
+                      spaceBefore={unitSpace}
                       className="font-bold tracking-tight"
                       minPx={14}
                       maxPx={23}
                     />
                     {showRoman && (
                       <KaraokeLine
-                        words={segment.words}
-                        upTo={wordIndex}
+                        items={segment.words}
+                        upTo={wordIndexInSegment}
                         color={SUNG_RO}
                         dim="rgba(255,255,255,0.4)"
                         reduced={reduced}
                         fitKey={segment.r}
                         pick={(w) => w.r}
+                        spaceBefore={wordSpace}
                         className="mt-0.5 font-medium"
                         minPx={10}
                         maxPx={14}
@@ -252,24 +501,42 @@ export default function App() {
             </div>
           </div>
 
-          {/* Other-language subtitles — one fitted, never-truncated line each */}
-          <div className="no-scrollbar list-fade min-h-0 flex-1 overflow-y-auto border-t border-white/10 pt-1.5">
-            <ul className="space-y-0.5 text-left">
-              {otherLangs.map((code) => (
-                <li key={code} className="flex items-baseline gap-2">
-                  <span className="w-8 flex-shrink-0 text-right text-[11px] font-bold text-amber-200/70">{code}</span>
-                  <FitLine
-                    text={segment.t[code]}
-                    dir={RTL_LANGS.includes(code) ? 'rtl' : 'ltr'}
-                    className="min-w-0 flex-1 text-white/85"
-                    style={{ textAlign: 'left' }}
-                    minPx={11}
-                    maxPx={14}
-                  />
-                </li>
-              ))}
-            </ul>
-          </div>
+          {/* Lower area: multi-language subtitles, OR the rhythm editor panel */}
+          {editMode ? (
+            <RhythmEditor
+              lineIndex={editLine}
+              timing={editTiming}
+              activeUnit={activeUnitInLine}
+              edited={Boolean(edits[editLine])}
+              editedCount={Object.keys(edits).length}
+              isPlaying={isPlaying}
+              onPrev={() => gotoEditLine(-1)}
+              onNext={() => gotoEditLine(1)}
+              onTogglePlay={() => setIsPlaying((p) => !p)}
+              onAdjustLead={adjustLead}
+              onAdjustSyllable={adjustSyllable}
+              onReset={resetLine}
+              onExport={() => setShowExport(true)}
+            />
+          ) : (
+            <div className="no-scrollbar list-fade min-h-0 flex-1 overflow-y-auto border-t border-white/10 pt-1.5">
+              <ul className="space-y-0.5 text-left">
+                {otherLangs.map((code) => (
+                  <li key={code} className="flex items-baseline gap-2">
+                    <span className="w-8 flex-shrink-0 text-right text-[11px] font-bold text-amber-200/70">{code}</span>
+                    <FitLine
+                      text={segment.t[code]}
+                      dir={RTL_LANGS.includes(code) ? 'rtl' : 'ltr'}
+                      className="min-w-0 flex-1 text-white/85"
+                      style={{ textAlign: 'left' }}
+                      minPx={11}
+                      maxPx={14}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </motion.div>
 
         {/* --- Controls --- */}
@@ -336,6 +603,43 @@ export default function App() {
             </div>
           </div>
         </div>
+
+        {/* --- Rhythm export sheet --- */}
+        {showExport && (
+          <div
+            className="absolute inset-0 z-40 flex items-center justify-center bg-black/75 p-4"
+            onClick={() => setShowExport(false)}
+          >
+            <div
+              className="w-full max-w-sm rounded-2xl border border-white/15 bg-slate-900 p-3.5 text-left shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-sm font-semibold text-white">리듬 내보내기</span>
+                <button type="button" onClick={() => setShowExport(false)} className="text-white/60 hover:text-white" aria-label="Close">
+                  <X size={16} />
+                </button>
+              </div>
+              <p className="mb-2 text-[11px] leading-snug text-white/55">
+                이 내용을 <code className="text-amber-200/80">src/data/rhythmEdits.js</code> 에 붙여넣으면 영구 저장됩니다. (또는 저에게 그대로 붙여주세요.)
+              </p>
+              <textarea
+                readOnly
+                value={editsToModule(edits)}
+                onFocus={(e) => e.target.select()}
+                className="no-scrollbar h-44 w-full resize-none rounded-md bg-black/50 p-2 font-mono text-[10px] leading-relaxed text-white/85 focus:outline-none"
+              />
+              <div className="mt-2.5 flex gap-2">
+                <button type="button" onClick={copyExport} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-amber-500/20 py-2 text-[12px] font-semibold text-amber-100 hover:bg-amber-500/30">
+                  <Copy size={13} /> 복사
+                </button>
+                <button type="button" onClick={downloadExport} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-white/10 py-2 text-[12px] font-semibold text-white/85 hover:bg-white/20">
+                  <Download size={13} /> 다운로드
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

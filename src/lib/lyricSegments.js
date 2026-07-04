@@ -8,6 +8,7 @@
 // source text (modulo whitespace).
 
 import { buildWords } from '../data/lyrics.js';
+import { lineUnits, splitSyllables } from './syllables.js';
 
 // Hangul, Kana, CJK ideographs and Thai — glyphs that render roughly twice as
 // wide as Latin letters. Written as explicit code-point ranges for clarity.
@@ -214,21 +215,33 @@ export function buildDisplaySegments(line, lineIndex) {
     translationParts[lang] = parts;
   }
 
-  // 4. per-word beats. When the storyboard supplies an exact rhythm transcribed
-  // from the score (timing.wordBeats, one entry per word), use it verbatim — it
-  // already encodes the real note/rest lengths, so the `tempo` heuristic must
-  // NOT rescale it. Only the fallback (inferWordBeats) is shaped by `tempo`.
-  // `lead` is the pickup rest before the phrase's first word (score lines only).
+  // 4. per-SYLLABLE beats. The karaoke fill advances one syllable at a time
+  // (Korean = one Hangul block; an English token = one unit). Source of truth
+  // is timing.syllableBeats (score seed or editor override) — one entry per
+  // line unit, used verbatim. Otherwise the syllable heuristic: per-word beats
+  // (shaped by the section `tempo`) split evenly across each word's syllables.
+  // `lead` is the pickup rest before the first syllable.
   const tempo = visual.tempo ?? 1;
+  const allUnits = lineUnits(words); // [{ text, wordIndex, spaceBefore }]
   const hasScore =
-    Array.isArray(timing.wordBeats) && timing.wordBeats.length === words.length;
-  const allBeats = hasScore
-    ? timing.wordBeats.slice()
-    : inferWordBeats(words).map((b) => b / tempo);
+    Array.isArray(timing.syllableBeats) &&
+    timing.syllableBeats.length === allUnits.length;
+
+  let unitBeatsLine;
+  if (hasScore) {
+    unitBeatsLine = timing.syllableBeats.slice();
+  } else {
+    const wordBeats = inferWordBeats(words).map((b) => b / tempo);
+    unitBeatsLine = [];
+    words.forEach((w, wi) => {
+      const n = Math.max(1, splitSyllables(w.o).length);
+      for (let k = 0; k < n; k += 1) unitBeatsLine.push(wordBeats[wi] / n);
+    });
+  }
   const tailBeats = hasScore
     ? timing.tailBeats ?? 0
     : (timing.tailBeats ?? 0.75) / tempo;
-  const lead = hasScore ? timing.lead ?? 0 : 0;
+  const lead = timing.lead ?? 0; // score/editor pickup rest; 0 for the heuristic
 
   return ranges.map(([from, to], segmentIndex) => {
     const segWords = [];
@@ -237,6 +250,23 @@ export function buildDisplaySegments(line, lineIndex) {
     }
     const o = segWords.map((w) => w.o).join(' ');
     const r = hasR ? segWords.map((w) => w.r).join(' ') : null;
+
+    // syllable units + their beats, sliced to this segment's word range.
+    const segUnits = [];
+    const unitBeats = [];
+    let prevWi = -1;
+    allUnits.forEach((u, idx) => {
+      if (u.wordIndex < from || u.wordIndex > to) return;
+      segUnits.push({
+        text: u.text,
+        sourceWordIndex: u.wordIndex, // line-level word (canvas cues)
+        segWordIndex: u.wordIndex - from, // segment-level word (romanization)
+        spaceBefore: segUnits.length > 0 && u.wordIndex !== prevWi,
+      });
+      // guard against a bad seed/override producing a 0-length syllable
+      unitBeats.push(unitBeatsLine[idx] > 0 ? unitBeatsLine[idx] : 0.0625);
+      prevWi = u.wordIndex;
+    });
 
     const t = {};
     for (const lang of langs) t[lang] = translationParts[lang][segmentIndex] ?? '';
@@ -249,6 +279,7 @@ export function buildDisplaySegments(line, lineIndex) {
       segmentIndex,
       segmentCount,
       words: segWords,
+      units: segUnits,
       o,
       r,
       hasR,
@@ -263,7 +294,7 @@ export function buildDisplaySegments(line, lineIndex) {
       timing: {
         // The leading pickup rest belongs only to the first display chunk.
         lead: isFirst ? lead : 0,
-        wordBeats: allBeats.slice(from, to + 1),
+        unitBeats,
         // Display breaks are for readability ONLY — they must not add time.
         // Inner segments flow straight into the next chunk (0 gap); only the
         // real end of the line carries the inter-line rest.

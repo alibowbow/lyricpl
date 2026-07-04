@@ -8,6 +8,7 @@ import {
   attachStoryboard,
 } from '../data/storyboard.js';
 import { LINE_RHYTHM } from '../data/rhythm.js';
+import { lineUnits } from './syllables.js';
 import {
   buildAllSegments,
   buildDisplaySegments,
@@ -134,32 +135,41 @@ test('visualUnits weights wide glyphs heavier than latin', () => {
   assert.ok(visualUnits('한국어') > visualUnits('abc'));
 });
 
-test('11. score rhythm has one beat per word and sane values', () => {
+test('11. score rhythm has one beat per syllable unit and sane values', () => {
   for (const [key, entry] of Object.entries(LINE_RHYTHM)) {
     const i = Number(key);
-    const words = buildWords(SONG.lines[i]);
-    // The invariant that makes the score take effect: exactly one beat per word.
-    // If this drifts, buildDisplaySegments silently falls back to the heuristic.
+    const nUnits = lineUnits(buildWords(SONG.lines[i])).length;
+    // The invariant that makes the score take effect: exactly one beat per
+    // syllable unit. If it drifts, buildDisplaySegments falls back to heuristic.
     assert.equal(
-      entry.wordBeats.length,
-      words.length,
-      `line ${i}: ${entry.wordBeats.length} beats for ${words.length} words`,
+      entry.syllableBeats.length,
+      nUnits,
+      `line ${i}: ${entry.syllableBeats.length} beats for ${nUnits} units`,
     );
-    for (const b of entry.wordBeats) assert.ok(b > 0, `line ${i}: non-positive beat`);
+    for (const b of entry.syllableBeats) assert.ok(b > 0, `line ${i}: non-positive beat`);
     assert.ok((entry.lead ?? 0) >= 0, `line ${i}: negative lead`);
   }
 });
 
-test('12. score timing flows through to segments (lead first, no time lost)', () => {
+test('12. every segment exposes syllable units aligned with beats + original', () => {
+  for (const seg of segments) {
+    assert.ok(Array.isArray(seg.units), `${seg.id} has no units`);
+    assert.equal(seg.units.length, seg.timing.unitBeats.length, `${seg.id} unit/beat mismatch`);
+    for (const b of seg.timing.unitBeats) assert.ok(b > 0, `${seg.id} non-positive unit beat`);
+    // syllable units rejoin to the segment's original text (ignoring spaces)
+    assert.equal(seg.units.map((u) => u.text).join(''), norm(seg.o), `${seg.id} units != o`);
+  }
+});
+
+test('13. score lead sits on the first segment; unit beats survive the split', () => {
   for (const key of Object.keys(LINE_RHYTHM)) {
     const i = Number(key);
     const entry = LINE_RHYTHM[i];
     const segs = buildDisplaySegments(LINES[i], i);
-    // lead sits on the first chunk only; every later chunk starts at 0.
     assert.equal(segs[0].timing.lead ?? 0, entry.lead ?? 0, `line ${i}: lead moved`);
     for (const s of segs.slice(1)) assert.equal(s.timing.lead ?? 0, 0, `line ${i}: inner lead`);
-    // the per-word beats survive the display-break split unchanged and in order.
-    const flat = segs.flatMap((s) => s.timing.wordBeats);
-    assert.deepEqual(flat, entry.wordBeats, `line ${i}: word beats altered`);
+    // the per-syllable beats survive the display-break split unchanged, in order.
+    const flat = segs.flatMap((s) => s.timing.unitBeats);
+    assert.deepEqual(flat, entry.syllableBeats, `line ${i}: unit beats altered`);
   }
 });

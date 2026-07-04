@@ -22,24 +22,28 @@ export function useLyricTimeline({ segments, lineToSegments, bpm, initialPlaying
   const engine = useRef({ segIndex: 0, segBeats: 0, lastTs: 0 }).current;
   const published = useRef({ segIndex: -1, wordIndex: -2, bucket: -1 }).current;
   const rafRef = useRef(null);
+  // When set, playback loops that single lyric line (used by the rhythm editor).
+  const loopLineRef = useRef(null);
 
   const segTotal = (seg) => {
     let s = (seg.timing.lead || 0) + (seg.timing.tailBeats || 0);
-    for (const b of seg.timing.wordBeats) s += b;
+    for (const b of seg.timing.unitBeats) s += b;
     return s > 0 ? s : 1;
   };
-  const wordAt = (seg, beats) => {
-    const wb = seg.timing.wordBeats;
+  // Which SYLLABLE unit is lit at `beats` into the segment (-1 during the
+  // pickup rest, when the text shows but nothing is highlighted yet).
+  const unitAt = (seg, beats) => {
+    const ub = seg.timing.unitBeats;
     const lead = seg.timing.lead || 0;
-    if (beats < lead) return -1; // pickup rest — text is shown but unhighlighted
-    let rem = beats - lead;
+    if (beats < lead) return -1;
+    const rem = beats - lead;
     let acc = 0;
     let idx = 0;
-    for (let i = 0; i < wb.length; i += 1) {
+    for (let i = 0; i < ub.length; i += 1) {
       if (rem >= acc) idx = i;
-      acc += wb[i];
+      acc += ub[i];
     }
-    return Math.min(idx, wb.length - 1);
+    return Math.min(idx, ub.length - 1);
   };
 
   const publish = useCallback(
@@ -83,11 +87,18 @@ export function useLyricTimeline({ segments, lineToSegments, bpm, initialPlaying
             total = segTotal(segs[e.segIndex]);
             guard += 1;
           }
+          // Editor loop: if we advanced off the locked line, jump back to its
+          // first segment and keep the small remainder so the loop is seamless.
+          const loop = loopLineRef.current;
+          if (loop != null && segs[e.segIndex]?.lineIndex !== loop) {
+            e.segIndex = l2sRef.current[loop]?.[0] ?? e.segIndex;
+            if (e.segBeats < 0) e.segBeats = 0;
+          }
         }
         const seg = segs[e.segIndex];
         const total = segTotal(seg);
         const progress = Math.max(0, Math.min(1, e.segBeats / total));
-        publish(e.segIndex, wordAt(seg, e.segBeats), progress);
+        publish(e.segIndex, unitAt(seg, e.segBeats), progress);
       }
       rafRef.current = requestAnimationFrame(tick);
     };
@@ -131,9 +142,19 @@ export function useLyricTimeline({ segments, lineToSegments, bpm, initialPlaying
     setIsPlaying(true);
   }, [seekToSeg]);
 
+  const setLoopLine = useCallback(
+    (li) => {
+      loopLineRef.current =
+        li == null ? null : ((li % lineCount) + lineCount) % lineCount;
+    },
+    [lineCount],
+  );
+
   const segment = segments[tl.segIndex] ?? segments[0];
-  const wordIndex = tl.wordIndex;
-  const sourceWordIndex = segment?.words?.[wordIndex]?.sourceWordIndex ?? -1;
+  const unitIndex = tl.wordIndex; // the published slot now holds the unit index
+  const activeUnit = unitIndex >= 0 ? segment?.units?.[unitIndex] : null;
+  const sourceWordIndex = activeUnit?.sourceWordIndex ?? -1; // for canvas cues
+  const wordIndexInSegment = activeUnit?.segWordIndex ?? -1; // for romanization
   const songProgress = segments.length
     ? (tl.segIndex + tl.segmentProgress) / segments.length
     : 0;
@@ -143,8 +164,9 @@ export function useLyricTimeline({ segments, lineToSegments, bpm, initialPlaying
     segment,
     segmentIndex: tl.segIndex,
     lineIndex: segment?.lineIndex ?? 0,
-    wordIndex,
+    unitIndex,
     sourceWordIndex,
+    wordIndexInSegment,
     segmentProgress: tl.segmentProgress,
     songProgress,
     isPlaying,
@@ -153,5 +175,6 @@ export function useLyricTimeline({ segments, lineToSegments, bpm, initialPlaying
     nextLine,
     previousLine,
     restart,
+    setLoopLine,
   };
 }
