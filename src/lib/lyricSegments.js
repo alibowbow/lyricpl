@@ -244,6 +244,24 @@ export function buildDisplaySegments(line, lineIndex) {
   const tailBeats = (timing.tailBeats ?? 0) / (hasScore ? 1 : tempo);
   const lead = timing.lead ?? 0; // pickup rest only if a line sets one explicitly
 
+  // Interleave any editor-inserted rests: restsAfter[i] = beats of silence held
+  // after syllable i (the previous syllables stay lit; nothing new lights).
+  // Rests are invisible in the lyric line but occupy time and an editor chip.
+  const restsAfter = timing.restsAfter ?? {};
+  const lineSeq = [];
+  allUnits.forEach((u, i) => {
+    lineSeq.push({
+      text: u.text,
+      wordIndex: u.wordIndex,
+      isRest: false,
+      beat: unitBeatsLine[i] > 0 ? unitBeatsLine[i] : 0.0625,
+    });
+    const rest = restsAfter[i];
+    if (rest > 0) {
+      lineSeq.push({ text: '', wordIndex: u.wordIndex, isRest: true, beat: rest });
+    }
+  });
+
   return ranges.map(([from, to], segmentIndex) => {
     const segWords = [];
     for (let i = from; i <= to; i += 1) {
@@ -252,22 +270,29 @@ export function buildDisplaySegments(line, lineIndex) {
     const o = segWords.map((w) => w.o).join(' ');
     const r = hasR ? segWords.map((w) => w.r).join(' ') : null;
 
-    // syllable units + their beats, sliced to this segment's word range.
+    // syllable + rest units, sliced to this segment's word range.
     const segUnits = [];
     const unitBeats = [];
-    let prevWi = -1;
-    allUnits.forEach((u, idx) => {
-      if (u.wordIndex < from || u.wordIndex > to) return;
+    let prevSylWi = -1;
+    let sylSeen = 0;
+    for (const it of lineSeq) {
+      if (it.wordIndex < from || it.wordIndex > to) continue;
+      let spaceBefore = false;
+      if (!it.isRest) {
+        // a space precedes a new word's first syllable (rests are invisible).
+        spaceBefore = sylSeen > 0 && it.wordIndex !== prevSylWi;
+        prevSylWi = it.wordIndex;
+        sylSeen += 1;
+      }
       segUnits.push({
-        text: u.text,
-        sourceWordIndex: u.wordIndex, // line-level word (canvas cues)
-        segWordIndex: u.wordIndex - from, // segment-level word (romanization)
-        spaceBefore: segUnits.length > 0 && u.wordIndex !== prevWi,
+        text: it.text,
+        isRest: it.isRest,
+        sourceWordIndex: it.wordIndex, // line-level word (canvas cues)
+        segWordIndex: it.wordIndex - from, // segment-level word (romanization)
+        spaceBefore,
       });
-      // guard against a bad seed/override producing a 0-length syllable
-      unitBeats.push(unitBeatsLine[idx] > 0 ? unitBeatsLine[idx] : 0.0625);
-      prevWi = u.wordIndex;
-    });
+      unitBeats.push(it.beat > 0 ? it.beat : 0.0625);
+    }
 
     const t = {};
     for (const lang of langs) t[lang] = translationParts[lang][segmentIndex] ?? '';

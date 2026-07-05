@@ -98,14 +98,14 @@ const Step = ({ onClick, children, label }) => (
   </button>
 );
 
-// The syllable-rhythm editor: tune each syllable's fill duration (in beats) for
-// one line at a time while it loops. Purely presentational — all state lives in
-// App; every control is a callback.
+// The syllable-rhythm editor: tune each syllable's fill duration (in beats) and
+// insert/remove silent rest gaps for one line at a time while it loops. Purely
+// presentational — all state lives in App; every control is a callback.
 function RhythmEditor({
-  lineIndex, timing, activeUnit, edited, editedCount, isPlaying,
-  onPrev, onNext, onTogglePlay, onAdjustLead, onAdjustSyllable, onReset, onExport,
+  lineIndex, items, lead, activeUnit, edited, editedCount, isPlaying,
+  onPrev, onNext, onTogglePlay, onAdjustLead, onAdjustItem, onAddRest, onRemoveItem, onReset, onExport,
 }) {
-  const total = timing.beats.reduce((a, b) => a + b, timing.lead || 0);
+  const total = items.reduce((a, it) => a + it.beat, lead || 0);
   return (
     <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto border-t border-amber-400/20 pt-2">
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -126,7 +126,7 @@ function RhythmEditor({
         <div className="flex items-center gap-1">
           <span className="text-white/50">리드</span>
           <Step onClick={() => onAdjustLead(-0.125)} label="Decrease lead">−</Step>
-          <span className="w-9 text-center font-mono tabular-nums text-amber-200">{(timing.lead || 0).toFixed(3)}</span>
+          <span className="w-9 text-center font-mono tabular-nums text-amber-200">{(lead || 0).toFixed(3)}</span>
           <Step onClick={() => onAdjustLead(0.125)} label="Increase lead">+</Step>
         </div>
         <button type="button" onClick={onTogglePlay} className="flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-white/85 hover:bg-white/20" aria-label={isPlaying ? 'Pause loop' : 'Play loop'}>
@@ -135,24 +135,43 @@ function RhythmEditor({
         <button type="button" onClick={onReset} className="rounded-full bg-white/10 px-2.5 py-1 text-white/70 hover:bg-white/20">리셋</button>
       </div>
 
+      <p className="mb-1.5 text-center text-[10px] text-white/40">음절 뒤 <span className="text-amber-200/70">♪＋쉼</span> 으로 무음 구간을 넣을 수 있어요</p>
+
       <div className="flex flex-wrap content-start justify-center gap-1.5 pb-1">
-        {timing.units.map((text, i) => (
-          <div
-            key={i}
-            className={`flex flex-col items-center rounded-lg border px-1.5 pb-1 pt-0.5 transition-colors ${
-              i === activeUnit ? 'border-amber-400 bg-amber-400/20' : 'border-white/12 bg-white/5'
-            }`}
-          >
-            <span className="text-[15px] font-bold leading-tight text-white">{text}</span>
-            <span className="my-0.5 font-mono text-[10px] leading-none tabular-nums text-amber-200/85">
-              {timing.beats[i].toFixed(3)}
-            </span>
-            <div className="flex gap-1">
-              <Step onClick={() => onAdjustSyllable(i, -0.125)} label={`Shorten syllable ${i + 1}`}>−</Step>
-              <Step onClick={() => onAdjustSyllable(i, 0.125)} label={`Lengthen syllable ${i + 1}`}>+</Step>
+        {items.map((it, i) => {
+          const active = i === activeUnit;
+          if (it.isRest) {
+            return (
+              <div key={i} className={`flex flex-col items-center rounded-lg border border-dashed px-1.5 pb-1 pt-0.5 transition-colors ${active ? 'border-sky-300 bg-sky-400/20' : 'border-sky-400/40 bg-sky-400/5'}`}>
+                <span className="text-[15px] font-bold leading-tight text-sky-200/90" aria-label="rest">𝄽</span>
+                <span className="my-0.5 font-mono text-[10px] leading-none tabular-nums text-sky-200/85">{it.beat.toFixed(3)}</span>
+                <div className="flex items-center gap-1">
+                  <Step onClick={() => onAdjustItem(i, -0.125)} label="Shorten rest">−</Step>
+                  <Step onClick={() => onAdjustItem(i, 0.125)} label="Lengthen rest">+</Step>
+                  <button type="button" onClick={() => onRemoveItem(i)} aria-label="Remove rest" className="flex h-6 w-6 items-center justify-center rounded bg-white/10 text-white/70 hover:bg-red-500/40 hover:text-white">
+                    <X size={12} />
+                  </button>
+                </div>
+              </div>
+            );
+          }
+          const nextIsRest = items[i + 1]?.isRest;
+          return (
+            <div key={i} className={`flex flex-col items-center rounded-lg border px-1.5 pb-1 pt-0.5 transition-colors ${active ? 'border-amber-400 bg-amber-400/20' : 'border-white/12 bg-white/5'}`}>
+              <span className="text-[15px] font-bold leading-tight text-white">{it.text}</span>
+              <span className="my-0.5 font-mono text-[10px] leading-none tabular-nums text-amber-200/85">{it.beat.toFixed(3)}</span>
+              <div className="flex items-center gap-1">
+                <Step onClick={() => onAdjustItem(i, -0.125)} label="Shorten syllable">−</Step>
+                <Step onClick={() => onAdjustItem(i, 0.125)} label="Lengthen syllable">+</Step>
+                {!nextIsRest && (
+                  <button type="button" onClick={() => onAddRest(i)} aria-label="Add rest after" className="flex h-6 items-center justify-center rounded bg-sky-400/15 px-1 text-[9px] font-semibold text-sky-200 hover:bg-sky-400/30">
+                    ＋쉼
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="mt-3 flex items-center justify-center">
@@ -164,23 +183,40 @@ function RhythmEditor({
   );
 }
 
-// Gather one whole lyric line's current syllable units + beats + lead by
-// concatenating its display segments (which already reflect any active edits).
+// Gather one whole lyric line's current items (syllables + inserted rests) and
+// lead by concatenating its display segments (which already reflect edits).
 function lineTimingFrom(segments, lineToSegments, lineIndex) {
   const segIdxs = lineToSegments[lineIndex] ?? [];
-  const units = [];
-  const beats = [];
+  const items = [];
   let lead = 0;
   segIdxs.forEach((si, k) => {
     const seg = segments[si];
     if (!seg) return;
     if (k === 0) lead = seg.timing.lead || 0;
     seg.units.forEach((u, j) => {
-      units.push(u.text);
-      beats.push(seg.timing.unitBeats[j]);
+      items.push({ text: u.text, beat: seg.timing.unitBeats[j], isRest: Boolean(u.isRest) });
     });
   });
-  return { units, beats, lead };
+  return { items, lead };
+}
+
+// Convert an edited item list (syllables + rests, in order) back into the
+// stored shape: per-syllable beats + a { syllableIndex: beats } rest map.
+function itemsToTiming(items, lead) {
+  const syllableBeats = [];
+  const restsAfter = {};
+  let sylCount = 0;
+  for (const it of items) {
+    if (it.isRest) {
+      if (sylCount > 0) restsAfter[sylCount - 1] = round3(it.beat);
+    } else {
+      syllableBeats.push(round3(it.beat));
+      sylCount += 1;
+    }
+  }
+  const out = { lead: round3(lead || 0), syllableBeats };
+  if (Object.keys(restsAfter).length) out.restsAfter = restsAfter;
+  return out;
 }
 
 // Serialize the runtime edits into a paste-ready rhythmEdits.js module body.
@@ -193,6 +229,14 @@ function editsToModule(edits) {
       const parts = [];
       if (e.lead) parts.push(`lead: ${e.lead}`);
       parts.push(`syllableBeats: [${e.syllableBeats.join(', ')}]`);
+      if (e.restsAfter && Object.keys(e.restsAfter).length) {
+        const rs = Object.keys(e.restsAfter)
+          .map(Number)
+          .sort((a, b) => a - b)
+          .map((i) => `${i}: ${e.restsAfter[i]}`)
+          .join(', ');
+        parts.push(`restsAfter: { ${rs} }`);
+      }
       return `  ${k}: { ${parts.join(', ')} },`;
     })
     .join('\n');
@@ -278,14 +322,26 @@ export default function App() {
   const writeLine = useCallback((li, next) => {
     setEdits((prev) => ({ ...prev, [li]: next }));
   }, []);
-  const adjustSyllable = useCallback((i, delta) => {
-    const beats = editTiming.beats.slice();
-    beats[i] = Math.max(0.125, round3((beats[i] ?? 0.5) + delta));
-    writeLine(editLine, { lead: round3(editTiming.lead), syllableBeats: beats });
+  // Adjust one item's beat (syllable OR rest) by delta.
+  const adjustItem = useCallback((i, delta) => {
+    const items = editTiming.items.map((it, k) =>
+      k === i ? { ...it, beat: Math.max(0.125, round3(it.beat + delta)) } : it,
+    );
+    writeLine(editLine, itemsToTiming(items, editTiming.lead));
+  }, [editTiming, editLine, writeLine]);
+  // Insert a 0.5-beat rest right after item i (a syllable).
+  const addRest = useCallback((i) => {
+    const items = editTiming.items.slice();
+    items.splice(i + 1, 0, { text: '', beat: 0.5, isRest: true });
+    writeLine(editLine, itemsToTiming(items, editTiming.lead));
+  }, [editTiming, editLine, writeLine]);
+  const removeItem = useCallback((i) => {
+    const items = editTiming.items.filter((_, k) => k !== i);
+    writeLine(editLine, itemsToTiming(items, editTiming.lead));
   }, [editTiming, editLine, writeLine]);
   const adjustLead = useCallback((delta) => {
     const lead = Math.max(0, round3(editTiming.lead + delta));
-    writeLine(editLine, { lead, syllableBeats: editTiming.beats.slice() });
+    writeLine(editLine, itemsToTiming(editTiming.items, lead));
   }, [editTiming, editLine, writeLine]);
   const resetLine = useCallback(() => {
     setEdits((prev) => {
@@ -492,7 +548,8 @@ export default function App() {
           {editMode ? (
             <RhythmEditor
               lineIndex={editLine}
-              timing={editTiming}
+              items={editTiming.items}
+              lead={editTiming.lead}
               activeUnit={activeUnitInLine}
               edited={Boolean(edits[editLine])}
               editedCount={Object.keys(edits).length}
@@ -501,7 +558,9 @@ export default function App() {
               onNext={() => gotoEditLine(1)}
               onTogglePlay={() => setIsPlaying((p) => !p)}
               onAdjustLead={adjustLead}
-              onAdjustSyllable={adjustSyllable}
+              onAdjustItem={adjustItem}
+              onAddRest={addRest}
+              onRemoveItem={removeItem}
               onReset={resetLine}
               onExport={() => setShowExport(true)}
             />
