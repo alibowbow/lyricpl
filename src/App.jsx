@@ -107,7 +107,8 @@ function RhythmEditor({
   onSelect, onAdjustSlot, onInsertRestAt, onDeleteSlot, onPrev, onNext, onTogglePlay, onReset, onExport,
 }) {
   const total = slots.reduce((a, s) => a + s.beat, 0);
-  const sel = selected >= 0 && selected < slots.length ? slots[selected] : null;
+  const selTile = selected >= 0 && selected < slots.length ? slots[selected] : null;
+  const sel = selTile && !selTile.isRest ? selTile : null; // only syllables select
   return (
     <div className="flex min-h-0 flex-1 flex-col border-t border-amber-400/20 pt-2">
       {/* header: line nav + transport */}
@@ -129,50 +130,51 @@ function RhythmEditor({
         </button>
       </div>
 
-      {/* action bar — controls for the selected tile */}
+      {/* rest-insert bar — syllable length is on each chip; this only inserts
+          rests around the selected syllable (front insert = before the first). */}
       <div className="mb-2 flex flex-shrink-0 items-center justify-center gap-2 rounded-xl bg-white/5 px-2 py-1.5 text-[11px]">
         {sel ? (
           <>
-            <span className={`min-w-6 text-center text-sm font-bold ${sel.isRest ? 'text-sky-200' : 'text-white'}`}>{sel.isRest ? '𝄽' : sel.text}</span>
-            <Step onClick={() => onAdjustSlot(selected, -0.125)} label="Shorter">−</Step>
-            <span className="w-10 text-center font-mono tabular-nums text-amber-200">{sel.beat.toFixed(3)}</span>
-            <Step onClick={() => onAdjustSlot(selected, 0.125)} label="Longer">+</Step>
-            <div className="mx-0.5 h-5 w-px bg-white/15" />
-            {sel.isRest ? (
-              <button type="button" onClick={() => onDeleteSlot(selected)} className="flex items-center gap-1 rounded-full bg-red-500/20 px-2 py-1 font-semibold text-red-200 hover:bg-red-500/35">
-                <X size={12} /> 삭제
-              </button>
-            ) : (
-              <>
-                <button type="button" onClick={() => onInsertRestAt(selected)} className="rounded-full bg-sky-400/20 px-2 py-1 font-semibold text-sky-100 hover:bg-sky-400/35">◀ 앞 쉼표</button>
-                <button type="button" onClick={() => onInsertRestAt(selected + 1)} className="rounded-full bg-sky-400/20 px-2 py-1 font-semibold text-sky-100 hover:bg-sky-400/35">뒤 쉼표 ▶</button>
-              </>
-            )}
+            <span className="text-white/60">선택 <b className="text-white">{sel.text}</b></span>
+            <button type="button" onClick={() => onInsertRestAt(selected)} className="rounded-full bg-sky-400/20 px-2.5 py-1 font-semibold text-sky-100 hover:bg-sky-400/35">◀ 앞 쉼표</button>
+            <button type="button" onClick={() => onInsertRestAt(selected + 1)} className="rounded-full bg-sky-400/20 px-2.5 py-1 font-semibold text-sky-100 hover:bg-sky-400/35">뒤 쉼표 ▶</button>
           </>
         ) : (
-          <span className="py-1 text-white/40">음절/쉼표를 눌러 선택 → 길이 조절·쉼표 삽입</span>
+          <span className="py-1 text-white/40">음절을 눌러 선택 → 앞/뒤에 <span className="text-sky-200/70">쉼표</span> 삽입</span>
         )}
       </div>
 
-      {/* tiles */}
+      {/* tiles: syllables (text + beat + −/+, tap to select) and rests (𝄽 + beat + −/+/×) */}
       <div className="no-scrollbar flex min-h-0 flex-1 flex-wrap content-start justify-center gap-1.5 overflow-y-auto pb-1">
         {slots.map((s, i) => {
-          const isSel = i === selected;
           const isActive = i === activeSlot;
-          const ring = isSel ? 'ring-2 ring-white/80' : '';
           if (s.isRest) {
             return (
-              <button key={i} type="button" onClick={() => onSelect(i)} className={`flex flex-col items-center rounded-lg border border-dashed px-2 py-1 transition-colors ${ring} ${isActive ? 'border-sky-300 bg-sky-400/25' : 'border-sky-400/40 bg-sky-400/5'}`}>
+              <div key={i} className={`flex flex-col items-center rounded-lg border border-dashed px-1.5 pb-1 pt-0.5 transition-colors ${isActive ? 'border-sky-300 bg-sky-400/25' : 'border-sky-400/40 bg-sky-400/5'}`}>
                 <span className="text-[15px] font-bold leading-tight text-sky-200/90" aria-label="rest">𝄽</span>
-                <span className="mt-0.5 font-mono text-[10px] leading-none tabular-nums text-sky-200/80">{s.beat.toFixed(3)}</span>
-              </button>
+                <span className="my-0.5 font-mono text-[10px] leading-none tabular-nums text-sky-200/80">{s.beat.toFixed(3)}</span>
+                <div className="flex items-center gap-1">
+                  <Step onClick={() => onAdjustSlot(i, -0.125)} label="Shorten rest">−</Step>
+                  <Step onClick={() => onAdjustSlot(i, 0.125)} label="Lengthen rest">+</Step>
+                  <button type="button" onClick={() => onDeleteSlot(i)} aria-label="Remove rest" className="flex h-6 w-6 items-center justify-center rounded bg-white/10 text-white/70 hover:bg-red-500/40 hover:text-white">
+                    <X size={12} />
+                  </button>
+                </div>
+              </div>
             );
           }
+          const isSel = i === selected;
           return (
-            <button key={i} type="button" onClick={() => onSelect(i)} className={`flex flex-col items-center rounded-lg border px-2 py-1 transition-colors ${ring} ${isActive ? 'border-amber-400 bg-amber-400/25' : 'border-white/12 bg-white/5'}`}>
-              <span className="text-[15px] font-bold leading-tight text-white">{s.text}</span>
-              <span className="mt-0.5 font-mono text-[10px] leading-none tabular-nums text-amber-200/80">{s.beat.toFixed(3)}</span>
-            </button>
+            <div key={i} className={`flex flex-col items-center rounded-lg border pb-1 transition-colors ${isSel ? 'ring-2 ring-white/80' : ''} ${isActive ? 'border-amber-400 bg-amber-400/25' : 'border-white/12 bg-white/5'}`}>
+              <button type="button" onClick={() => onSelect(i)} className="flex flex-col items-center px-2 pt-0.5" aria-label={`Select ${s.text}`}>
+                <span className="text-[15px] font-bold leading-tight text-white">{s.text}</span>
+                <span className="my-0.5 font-mono text-[10px] leading-none tabular-nums text-amber-200/80">{s.beat.toFixed(3)}</span>
+              </button>
+              <div className="flex items-center gap-1">
+                <Step onClick={() => onAdjustSlot(i, -0.125)} label="Shorten syllable">−</Step>
+                <Step onClick={() => onAdjustSlot(i, 0.125)} label="Lengthen syllable">+</Step>
+              </div>
+            </div>
           );
         })}
       </div>
@@ -346,7 +348,7 @@ export default function App() {
     const slots = editSlots.slice();
     slots.splice(at, 0, { text: '', beat: 0.5, isRest: true });
     writeSlots(slots);
-    setSelected(at); // keep the new rest selected for immediate tuning
+    setSelected(-1); // rest has its own inline controls; clear the selection
   }, [editSlots, writeSlots]);
   const deleteSlot = useCallback((i) => {
     writeSlots(editSlots.filter((_, k) => k !== i));
