@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Play, Pause, RotateCcw, SkipBack, SkipForward, Minus, Plus, Pencil, X, Download, Copy, Repeat } from 'lucide-react';
 import ComeOverVisuals from './components/ComeOverVisuals.jsx';
@@ -98,85 +98,156 @@ const Step = ({ onClick, children, label }) => (
   </button>
 );
 
-// The syllable-rhythm editor. Tap a syllable or rest tile to select it, then
-// use the action bar to change its length or insert/remove a silent rest
-// (before OR after — a rest before the first syllable becomes the line's lead).
-// Purely presentational — all state lives in App; every control is a callback.
+// The syllable-rhythm editor (the original layout): each syllable is a tile
+// with its own −/＋ length steppers, plus a 리드 (pickup) control. Rests are
+// added with a single ＋쉼표 button and DRAGGED into position between syllables;
+// each rest tile has its own −/＋ and ×. Purely presentational — all state lives
+// in App; every control is a callback.
 function RhythmEditor({
-  lineIndex, slots, activeSlot, selected, edited, editedCount, isPlaying,
-  onSelect, onAdjustSlot, onInsertRestAt, onDeleteSlot, onPrev, onNext, onTogglePlay, onReset, onExport,
+  lineIndex, items, lead, activeItem, edited, editedCount, isPlaying,
+  onPrev, onNext, onTogglePlay, onAdjustLead, onAdjustItem, onAddRest, onDeleteItem, onMoveRest, onReset, onExport,
 }) {
-  const total = slots.reduce((a, s) => a + s.beat, 0);
-  const selTile = selected >= 0 && selected < slots.length ? slots[selected] : null;
-  const sel = selTile && !selTile.isRest ? selTile : null; // only syllables select
+  const gridRef = useRef(null);
+  const [drag, setDrag] = useState(null); // { from, moved } while dragging a rest
+  const [dropAt, setDropAt] = useState(null); // insertion index in the rest-removed list
+  const dragRef = useRef(null); dragRef.current = drag;
+  const dropAtRef = useRef(null); dropAtRef.current = dropAt;
+  const total = items.reduce((a, it) => a + it.beat, lead || 0);
+
+  // Nearest gap (reading order) → insertion index within the list minus the
+  // dragged tile. Measures the live tile rects, ignoring the dragged one.
+  const computeDrop = useCallback((x, y, from) => {
+    const grid = gridRef.current;
+    if (!grid) return null;
+    const els = [...grid.querySelectorAll('[data-idx]')]
+      .map((el) => ({ idx: Number(el.dataset.idx), r: el.getBoundingClientRect() }))
+      .filter((c) => c.idx !== from)
+      .sort((a, b) => a.idx - b.idx);
+    if (!els.length) return 0;
+    let best = els[0];
+    let bestD = Infinity;
+    for (const c of els) {
+      const cx = c.r.left + c.r.width / 2;
+      const cy = c.r.top + c.r.height / 2;
+      const d = (x - cx) ** 2 + (y - cy) ** 2;
+      if (d < bestD) { bestD = d; best = c; }
+    }
+    const bp = els.indexOf(best);
+    const after = y > best.r.bottom || (y >= best.r.top - 4 && x > best.r.left + best.r.width / 2);
+    return Math.min(els.length, Math.max(0, after ? bp + 1 : bp));
+  }, []);
+
+  const dragging = Boolean(drag);
+  useEffect(() => {
+    if (!dragging) return undefined;
+    const move = (e) => {
+      const d = dragRef.current;
+      if (!d) return;
+      const at = computeDrop(e.clientX, e.clientY, d.from);
+      setDropAt(at);
+      if (!d.moved) setDrag({ ...d, moved: true });
+    };
+    const up = () => {
+      const d = dragRef.current;
+      if (d && d.moved && dropAtRef.current != null) onMoveRest(d.from, dropAtRef.current);
+      setDrag(null);
+      setDropAt(null);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+  }, [dragging, computeDrop, onMoveRest]);
+
+  // Where the drop caret renders: before this full-list index (-1 = at the end).
+  const remainingIdx = items.map((_, i) => i).filter((i) => i !== drag?.from);
+  const caretBefore = drag && drag.moved && dropAt != null
+    ? (dropAt < remainingIdx.length ? remainingIdx[dropAt] : -1)
+    : null;
+  const Caret = () => <div className="mx-0.5 h-14 w-1 flex-shrink-0 self-center rounded-full bg-sky-300" />;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col border-t border-amber-400/20 pt-2">
-      {/* header: line nav + transport */}
+      {/* header: line nav */}
       <div className="mb-2 flex flex-shrink-0 items-center justify-between gap-2">
         <button type="button" onClick={onPrev} aria-label="Previous line" className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-white/8 text-white/70 hover:bg-white/15">
           <SkipBack size={16} />
         </button>
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
-          <span className="truncate text-[10px] font-medium uppercase tracking-wide text-amber-200/70">
-            줄 {lineIndex + 1}/{TOTAL}{edited ? ' · 수정됨' : ''} · {total.toFixed(2)}박
-          </span>
-          <button type="button" onClick={onTogglePlay} className="flex flex-shrink-0 items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/85 hover:bg-white/20" aria-label={isPlaying ? 'Pause loop' : 'Play loop'}>
-            {isPlaying ? <Pause size={12} /> : <Play size={12} />}<Repeat size={11} />
-          </button>
-          <button type="button" onClick={onReset} className="flex-shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/70 hover:bg-white/20">리셋</button>
+        <div className="min-w-0 flex-1 text-center">
+          <div className="truncate text-[10px] font-medium uppercase tracking-wide text-amber-200/70">
+            줄 {lineIndex + 1} / {TOTAL}{edited ? ' · 수정됨' : ''} · {total.toFixed(2)}박
+          </div>
         </div>
         <button type="button" onClick={onNext} aria-label="Next line" className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-white/8 text-white/70 hover:bg-white/15">
           <SkipForward size={16} />
         </button>
       </div>
 
-      {/* rest-insert bar — syllable length is on each chip; this only inserts
-          rests around the selected syllable (front insert = before the first). */}
-      <div className="mb-2 flex flex-shrink-0 items-center justify-center gap-2 rounded-xl bg-white/5 px-2 py-1.5 text-[11px]">
-        {sel ? (
-          <>
-            <span className="text-white/60">선택 <b className="text-white">{sel.text}</b></span>
-            <button type="button" onClick={() => onInsertRestAt(selected)} className="rounded-full bg-sky-400/20 px-2.5 py-1 font-semibold text-sky-100 hover:bg-sky-400/35">◀ 앞 쉼표</button>
-            <button type="button" onClick={() => onInsertRestAt(selected + 1)} className="rounded-full bg-sky-400/20 px-2.5 py-1 font-semibold text-sky-100 hover:bg-sky-400/35">뒤 쉼표 ▶</button>
-          </>
-        ) : (
-          <span className="py-1 text-white/40">음절을 눌러 선택 → 앞/뒤에 <span className="text-sky-200/70">쉼표</span> 삽입</span>
-        )}
+      {/* controls: 리드 · play/loop · 리셋 · ＋쉼표 */}
+      <div className="mb-2 flex flex-shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] text-white/75">
+        <div className="flex items-center gap-1">
+          <span className="text-white/50">리드</span>
+          <Step onClick={() => onAdjustLead(-0.125)} label="Decrease lead">−</Step>
+          <span className="w-9 text-center font-mono tabular-nums text-amber-200">{(lead || 0).toFixed(3)}</span>
+          <Step onClick={() => onAdjustLead(0.125)} label="Increase lead">+</Step>
+        </div>
+        <button type="button" onClick={onTogglePlay} className="flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-white/85 hover:bg-white/20" aria-label={isPlaying ? 'Pause loop' : 'Play loop'}>
+          {isPlaying ? <Pause size={13} /> : <Play size={13} />}<Repeat size={12} />
+        </button>
+        <button type="button" onClick={onReset} className="rounded-full bg-white/10 px-2.5 py-1 text-white/70 hover:bg-white/20">리셋</button>
+        <button type="button" onClick={onAddRest} className="flex items-center gap-1 rounded-full bg-sky-400/20 px-2.5 py-1 font-semibold text-sky-100 hover:bg-sky-400/35" aria-label="Add rest">
+          <span className="text-[13px] leading-none">𝄽</span> ＋쉼표
+        </button>
       </div>
 
-      {/* tiles: syllables (text + beat + −/+, tap to select) and rests (𝄽 + beat + −/+/×) */}
-      <div className="no-scrollbar flex min-h-0 flex-1 flex-wrap content-start justify-center gap-1.5 overflow-y-auto pb-1">
-        {slots.map((s, i) => {
-          const isActive = i === activeSlot;
-          if (s.isRest) {
-            return (
-              <div key={i} className={`flex flex-col items-center rounded-lg border border-dashed px-1.5 pb-1 pt-0.5 transition-colors ${isActive ? 'border-sky-300 bg-sky-400/25' : 'border-sky-400/40 bg-sky-400/5'}`}>
-                <span className="text-[15px] font-bold leading-tight text-sky-200/90" aria-label="rest">𝄽</span>
-                <span className="my-0.5 font-mono text-[10px] leading-none tabular-nums text-sky-200/80">{s.beat.toFixed(3)}</span>
-                <div className="flex items-center gap-1">
-                  <Step onClick={() => onAdjustSlot(i, -0.125)} label="Shorten rest">−</Step>
-                  <Step onClick={() => onAdjustSlot(i, 0.125)} label="Lengthen rest">+</Step>
-                  <button type="button" onClick={() => onDeleteSlot(i)} aria-label="Remove rest" className="flex h-6 w-6 items-center justify-center rounded bg-white/10 text-white/70 hover:bg-red-500/40 hover:text-white">
-                    <X size={12} />
-                  </button>
-                </div>
+      {items.some((it) => it.isRest) && (
+        <p className="mb-1.5 flex-shrink-0 text-center text-[10px] text-sky-200/50">쉼표(𝄽) 칩을 <b className="text-sky-200/80">드래그</b>해 위치를 옮기세요</p>
+      )}
+
+      {/* tiles: syllables (text + beat + −/+) and draggable rests (𝄽 + beat + −/+/×) */}
+      <div ref={gridRef} className="no-scrollbar flex min-h-0 flex-1 flex-wrap content-start justify-center gap-1.5 overflow-y-auto pb-1">
+        {items.map((it, i) => {
+          const isActive = i === activeItem;
+          const chip = it.isRest ? (
+            <div data-idx={i} className={`flex flex-col items-center rounded-lg border border-dashed px-1.5 pb-1 pt-0.5 transition-colors ${drag?.from === i ? 'opacity-30' : ''} ${isActive ? 'border-sky-300 bg-sky-400/25' : 'border-sky-400/50 bg-sky-400/10'}`}>
+              <div
+                onPointerDown={(e) => { e.preventDefault(); setDrag({ from: i, moved: false }); setDropAt(null); }}
+                className="flex cursor-grab touch-none select-none flex-col items-center"
+                aria-label="Drag rest"
+              >
+                <span className="text-[15px] font-bold leading-tight text-sky-200" aria-label="rest">𝄽</span>
+                <span className="my-0.5 font-mono text-[10px] leading-none tabular-nums text-sky-200/80">{it.beat.toFixed(3)}</span>
               </div>
-            );
-          }
-          const isSel = i === selected;
-          return (
-            <div key={i} className={`flex flex-col items-center rounded-lg border pb-1 transition-colors ${isSel ? 'ring-2 ring-white/80' : ''} ${isActive ? 'border-amber-400 bg-amber-400/25' : 'border-white/12 bg-white/5'}`}>
-              <button type="button" onClick={() => onSelect(i)} className="flex flex-col items-center px-2 pt-0.5" aria-label={`Select ${s.text}`}>
-                <span className="text-[15px] font-bold leading-tight text-white">{s.text}</span>
-                <span className="my-0.5 font-mono text-[10px] leading-none tabular-nums text-amber-200/80">{s.beat.toFixed(3)}</span>
-              </button>
               <div className="flex items-center gap-1">
-                <Step onClick={() => onAdjustSlot(i, -0.125)} label="Shorten syllable">−</Step>
-                <Step onClick={() => onAdjustSlot(i, 0.125)} label="Lengthen syllable">+</Step>
+                <Step onClick={() => onAdjustItem(i, -0.125)} label="Shorten rest">−</Step>
+                <Step onClick={() => onAdjustItem(i, 0.125)} label="Lengthen rest">+</Step>
+                <button type="button" onClick={() => onDeleteItem(i)} aria-label="Remove rest" className="flex h-6 w-6 items-center justify-center rounded bg-white/10 text-white/70 hover:bg-red-500/40 hover:text-white">
+                  <X size={12} />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div data-idx={i} className={`flex flex-col items-center rounded-lg border px-1.5 pb-1 pt-0.5 transition-colors ${isActive ? 'border-amber-400 bg-amber-400/20' : 'border-white/12 bg-white/5'}`}>
+              <span className="text-[15px] font-bold leading-tight text-white">{it.text}</span>
+              <span className="my-0.5 font-mono text-[10px] leading-none tabular-nums text-amber-200/85">{it.beat.toFixed(3)}</span>
+              <div className="flex items-center gap-1">
+                <Step onClick={() => onAdjustItem(i, -0.125)} label={`Shorten syllable ${i + 1}`}>−</Step>
+                <Step onClick={() => onAdjustItem(i, 0.125)} label={`Lengthen syllable ${i + 1}`}>+</Step>
               </div>
             </div>
           );
+          return (
+            <React.Fragment key={i}>
+              {caretBefore === i && <Caret />}
+              {chip}
+            </React.Fragment>
+          );
         })}
+        {caretBefore === -1 && <Caret />}
       </div>
 
       <div className="mt-2 flex flex-shrink-0 items-center justify-center pb-0.5">
@@ -205,26 +276,25 @@ function lineTimingFrom(segments, lineToSegments, lineIndex) {
   return { items, lead };
 }
 
-// Convert the editor's ordered slot list (syllables + rests, rests allowed
-// anywhere including the very front) back into the stored shape: a leading rest
-// (lead), per-syllable beats, and a { syllableIndex: beats } trailing-rest map.
-// Rests before the first syllable fold into `lead`; rests after syllable k fold
-// into restsAfter[k]; adjacent rests merge.
-function slotsToTiming(slots) {
-  let lead = 0;
+// Convert the editor's ordered item list (syllables + rests) plus the separate
+// lead back into the stored shape: lead, per-syllable beats, and a
+// { syllableIndex: beats } rest map. A rest before the first syllable folds
+// into lead; a rest after syllable k folds into restsAfter[k]; rests merge.
+function itemsToTiming(items, lead) {
+  let ld = lead || 0;
   const syllableBeats = [];
   const restsAfter = {};
   let sylCount = 0;
-  for (const s of slots) {
-    if (s.isRest) {
-      if (sylCount === 0) lead = round3(lead + s.beat);
-      else restsAfter[sylCount - 1] = round3((restsAfter[sylCount - 1] || 0) + s.beat);
+  for (const it of items) {
+    if (it.isRest) {
+      if (sylCount === 0) ld = round3(ld + it.beat);
+      else restsAfter[sylCount - 1] = round3((restsAfter[sylCount - 1] || 0) + it.beat);
     } else {
-      syllableBeats.push(round3(s.beat));
+      syllableBeats.push(round3(it.beat));
       sylCount += 1;
     }
   }
-  const out = { lead, syllableBeats };
+  const out = { lead: round3(ld), syllableBeats };
   if (Object.keys(restsAfter).length) out.restsAfter = restsAfter;
   return out;
 }
@@ -261,7 +331,6 @@ export default function App() {
   // --- Rhythm editor state -------------------------------------------------
   const [editMode, setEditMode] = useState(false);
   const [editLine, setEditLine] = useState(0);
-  const [selected, setSelected] = useState(-1); // selected tile index (or -1)
   const [showExport, setShowExport] = useState(false);
   // Per-line syllable-timing overrides: { [lineIndex]: { lead, syllableBeats } }.
   const [edits, setEdits] = useState(() => {
@@ -314,48 +383,51 @@ export default function App() {
     setBpm((b) => clampBpm((parseFloat(b) || SONG.defaultBpm) + delta));
   }, []);
 
-  // --- Rhythm editor: the current line as an ordered slot list (syllables +
-  // rests, a leading rest first when the line has a lead). Reflects live edits.
-  const editSlots = useMemo(() => {
-    const { items, lead } = lineTimingFrom(segments, lineToSegments, editLine);
-    const slots = [];
-    if (lead > 0) slots.push({ text: '', beat: lead, isRest: true });
-    for (const it of items) slots.push({ text: it.text, beat: it.beat, isRest: it.isRest });
-    return slots;
-  }, [segments, lineToSegments, editLine]);
-  const leadOffset = editSlots[0]?.isRest ? 1 : 0;
-  // Which tile is lit right now (maps the active unit into slot indices; the
-  // leading rest, if any, shifts everything by one).
-  const activeSlot = useMemo(() => {
+  // --- Rhythm editor: the current line's ordered items (syllables + any rests)
+  // and its separate lead. Reflects live edits.
+  const editTiming = useMemo(
+    () => lineTimingFrom(segments, lineToSegments, editLine),
+    [segments, lineToSegments, editLine],
+  );
+  // Which item (syllable/rest) is lit right now — for the chip highlight.
+  const activeItem = useMemo(() => {
     if (!editMode || unitIndex < 0) return -1;
     const segIdxs = lineToSegments[editLine] ?? [];
     const pos = segIdxs.indexOf(segmentIndex);
     if (pos < 0) return -1;
     let n = unitIndex;
     for (let i = 0; i < pos; i += 1) n += segments[segIdxs[i]]?.units.length ?? 0;
-    return n + leadOffset;
-  }, [editMode, unitIndex, segmentIndex, editLine, segments, lineToSegments, leadOffset]);
+    return n;
+  }, [editMode, unitIndex, segmentIndex, editLine, segments, lineToSegments]);
 
-  const writeSlots = useCallback((slots) => {
-    setEdits((prev) => ({ ...prev, [editLine]: slotsToTiming(slots) }));
-  }, [editLine]);
-  const adjustSlot = useCallback((i, delta) => {
-    writeSlots(editSlots.map((s, k) => (k === i ? { ...s, beat: Math.max(0.125, round3(s.beat + delta)) } : s)));
-  }, [editSlots, writeSlots]);
-  // Insert a 0.5-beat rest at slot position `at` (0 = before the first tile,
-  // which folds into the line's lead).
-  const insertRestAt = useCallback((at) => {
-    const slots = editSlots.slice();
-    slots.splice(at, 0, { text: '', beat: 0.5, isRest: true });
-    writeSlots(slots);
-    setSelected(-1); // rest has its own inline controls; clear the selection
-  }, [editSlots, writeSlots]);
-  const deleteSlot = useCallback((i) => {
-    writeSlots(editSlots.filter((_, k) => k !== i));
-    setSelected(-1);
-  }, [editSlots, writeSlots]);
+  const writeItems = useCallback((items) => {
+    setEdits((prev) => ({ ...prev, [editLine]: itemsToTiming(items, editTiming.lead) }));
+  }, [editLine, editTiming.lead]);
+  const adjustItem = useCallback((i, delta) => {
+    writeItems(editTiming.items.map((it, k) => (k === i ? { ...it, beat: Math.max(0.125, round3(it.beat + delta)) } : it)));
+  }, [editTiming, writeItems]);
+  const adjustLead = useCallback((delta) => {
+    const lead = Math.max(0, round3(editTiming.lead + delta));
+    setEdits((prev) => ({ ...prev, [editLine]: itemsToTiming(editTiming.items, lead) }));
+  }, [editTiming, editLine]);
+  // One button adds a rest; it drops in at the end and is then dragged into place.
+  const addRest = useCallback(() => {
+    writeItems([...editTiming.items, { text: '', beat: 0.5, isRest: true }]);
+  }, [editTiming, writeItems]);
+  const deleteItem = useCallback((i) => {
+    writeItems(editTiming.items.filter((_, k) => k !== i));
+  }, [editTiming, writeItems]);
+  // Move a rest from index `from` to `to` (an index in the list with the rest
+  // removed). Keep rests after the first syllable (the front rest is the lead).
+  const moveRest = useCallback((from, to) => {
+    const arr = editTiming.items.slice();
+    const [moved] = arr.splice(from, 1);
+    const firstSyl = arr.findIndex((it) => !it.isRest);
+    const at = Math.min(arr.length, Math.max(firstSyl + 1, to));
+    arr.splice(at, 0, moved);
+    writeItems(arr);
+  }, [editTiming, writeItems]);
   const resetLine = useCallback(() => {
-    setSelected(-1);
     setEdits((prev) => {
       const next = { ...prev };
       delete next[editLine];
@@ -365,14 +437,12 @@ export default function App() {
 
   const gotoEditLine = useCallback((delta) => {
     const next = (editLine + delta + TOTAL) % TOTAL;
-    setSelected(-1);
     setEditLine(next);
     seekToLine(next);
     setLoopLine(next);
     setIsPlaying(true);
   }, [editLine, seekToLine, setLoopLine, setIsPlaying]);
   const enterEdit = useCallback(() => {
-    setSelected(-1);
     setEditMode(true);
     setEditLine(lineIndex);
     seekToLine(lineIndex);
@@ -562,19 +632,20 @@ export default function App() {
           {editMode ? (
             <RhythmEditor
               lineIndex={editLine}
-              slots={editSlots}
-              activeSlot={activeSlot}
-              selected={selected}
+              items={editTiming.items}
+              lead={editTiming.lead}
+              activeItem={activeItem}
               edited={Boolean(edits[editLine])}
               editedCount={Object.keys(edits).length}
               isPlaying={isPlaying}
-              onSelect={(i) => setSelected((s) => (s === i ? -1 : i))}
               onPrev={() => gotoEditLine(-1)}
               onNext={() => gotoEditLine(1)}
               onTogglePlay={() => setIsPlaying((p) => !p)}
-              onAdjustSlot={adjustSlot}
-              onInsertRestAt={insertRestAt}
-              onDeleteSlot={deleteSlot}
+              onAdjustLead={adjustLead}
+              onAdjustItem={adjustItem}
+              onAddRest={addRest}
+              onDeleteItem={deleteItem}
+              onMoveRest={moveRest}
               onReset={resetLine}
               onExport={() => setShowExport(true)}
             />
