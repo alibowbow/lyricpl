@@ -98,83 +98,86 @@ const Step = ({ onClick, children, label }) => (
   </button>
 );
 
-// The syllable-rhythm editor: tune each syllable's fill duration (in beats) and
-// insert/remove silent rest gaps for one line at a time while it loops. Purely
-// presentational — all state lives in App; every control is a callback.
+// The syllable-rhythm editor. Tap a syllable or rest tile to select it, then
+// use the action bar to change its length or insert/remove a silent rest
+// (before OR after — a rest before the first syllable becomes the line's lead).
+// Purely presentational — all state lives in App; every control is a callback.
 function RhythmEditor({
-  lineIndex, items, lead, activeUnit, edited, editedCount, isPlaying,
-  onPrev, onNext, onTogglePlay, onAdjustLead, onAdjustItem, onAddRest, onRemoveItem, onReset, onExport,
+  lineIndex, slots, activeSlot, selected, edited, editedCount, isPlaying,
+  onSelect, onAdjustSlot, onInsertRestAt, onDeleteSlot, onPrev, onNext, onTogglePlay, onReset, onExport,
 }) {
-  const total = items.reduce((a, it) => a + it.beat, lead || 0);
+  const total = slots.reduce((a, s) => a + s.beat, 0);
+  const sel = selected >= 0 && selected < slots.length ? slots[selected] : null;
   return (
-    <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto border-t border-amber-400/20 pt-2">
-      <div className="mb-2 flex items-center justify-between gap-2">
+    <div className="flex min-h-0 flex-1 flex-col border-t border-amber-400/20 pt-2">
+      {/* header: line nav + transport */}
+      <div className="mb-2 flex flex-shrink-0 items-center justify-between gap-2">
         <button type="button" onClick={onPrev} aria-label="Previous line" className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-white/8 text-white/70 hover:bg-white/15">
           <SkipBack size={16} />
         </button>
-        <div className="min-w-0 flex-1 text-center">
-          <div className="text-[10px] font-medium uppercase tracking-wide text-amber-200/70">
-            줄 {lineIndex + 1} / {TOTAL}{edited ? ' · 수정됨' : ''} · {total.toFixed(2)}박
-          </div>
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
+          <span className="truncate text-[10px] font-medium uppercase tracking-wide text-amber-200/70">
+            줄 {lineIndex + 1}/{TOTAL}{edited ? ' · 수정됨' : ''} · {total.toFixed(2)}박
+          </span>
+          <button type="button" onClick={onTogglePlay} className="flex flex-shrink-0 items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/85 hover:bg-white/20" aria-label={isPlaying ? 'Pause loop' : 'Play loop'}>
+            {isPlaying ? <Pause size={12} /> : <Play size={12} />}<Repeat size={11} />
+          </button>
+          <button type="button" onClick={onReset} className="flex-shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/70 hover:bg-white/20">리셋</button>
         </div>
         <button type="button" onClick={onNext} aria-label="Next line" className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-white/8 text-white/70 hover:bg-white/15">
           <SkipForward size={16} />
         </button>
       </div>
 
-      <div className="mb-2.5 flex items-center justify-center gap-3 text-[11px] text-white/75">
-        <div className="flex items-center gap-1">
-          <span className="text-white/50">리드</span>
-          <Step onClick={() => onAdjustLead(-0.125)} label="Decrease lead">−</Step>
-          <span className="w-9 text-center font-mono tabular-nums text-amber-200">{(lead || 0).toFixed(3)}</span>
-          <Step onClick={() => onAdjustLead(0.125)} label="Increase lead">+</Step>
-        </div>
-        <button type="button" onClick={onTogglePlay} className="flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-white/85 hover:bg-white/20" aria-label={isPlaying ? 'Pause loop' : 'Play loop'}>
-          {isPlaying ? <Pause size={13} /> : <Play size={13} />}<Repeat size={12} />
-        </button>
-        <button type="button" onClick={onReset} className="rounded-full bg-white/10 px-2.5 py-1 text-white/70 hover:bg-white/20">리셋</button>
+      {/* action bar — controls for the selected tile */}
+      <div className="mb-2 flex flex-shrink-0 items-center justify-center gap-2 rounded-xl bg-white/5 px-2 py-1.5 text-[11px]">
+        {sel ? (
+          <>
+            <span className={`min-w-6 text-center text-sm font-bold ${sel.isRest ? 'text-sky-200' : 'text-white'}`}>{sel.isRest ? '𝄽' : sel.text}</span>
+            <Step onClick={() => onAdjustSlot(selected, -0.125)} label="Shorter">−</Step>
+            <span className="w-10 text-center font-mono tabular-nums text-amber-200">{sel.beat.toFixed(3)}</span>
+            <Step onClick={() => onAdjustSlot(selected, 0.125)} label="Longer">+</Step>
+            <div className="mx-0.5 h-5 w-px bg-white/15" />
+            {sel.isRest ? (
+              <button type="button" onClick={() => onDeleteSlot(selected)} className="flex items-center gap-1 rounded-full bg-red-500/20 px-2 py-1 font-semibold text-red-200 hover:bg-red-500/35">
+                <X size={12} /> 삭제
+              </button>
+            ) : (
+              <>
+                <button type="button" onClick={() => onInsertRestAt(selected)} className="rounded-full bg-sky-400/20 px-2 py-1 font-semibold text-sky-100 hover:bg-sky-400/35">◀ 앞 쉼표</button>
+                <button type="button" onClick={() => onInsertRestAt(selected + 1)} className="rounded-full bg-sky-400/20 px-2 py-1 font-semibold text-sky-100 hover:bg-sky-400/35">뒤 쉼표 ▶</button>
+              </>
+            )}
+          </>
+        ) : (
+          <span className="py-1 text-white/40">음절/쉼표를 눌러 선택 → 길이 조절·쉼표 삽입</span>
+        )}
       </div>
 
-      <p className="mb-1.5 text-center text-[10px] text-white/40">음절 뒤 <span className="text-amber-200/70">♪＋쉼</span> 으로 무음 구간을 넣을 수 있어요</p>
-
-      <div className="flex flex-wrap content-start justify-center gap-1.5 pb-1">
-        {items.map((it, i) => {
-          const active = i === activeUnit;
-          if (it.isRest) {
+      {/* tiles */}
+      <div className="no-scrollbar flex min-h-0 flex-1 flex-wrap content-start justify-center gap-1.5 overflow-y-auto pb-1">
+        {slots.map((s, i) => {
+          const isSel = i === selected;
+          const isActive = i === activeSlot;
+          const ring = isSel ? 'ring-2 ring-white/80' : '';
+          if (s.isRest) {
             return (
-              <div key={i} className={`flex flex-col items-center rounded-lg border border-dashed px-1.5 pb-1 pt-0.5 transition-colors ${active ? 'border-sky-300 bg-sky-400/20' : 'border-sky-400/40 bg-sky-400/5'}`}>
+              <button key={i} type="button" onClick={() => onSelect(i)} className={`flex flex-col items-center rounded-lg border border-dashed px-2 py-1 transition-colors ${ring} ${isActive ? 'border-sky-300 bg-sky-400/25' : 'border-sky-400/40 bg-sky-400/5'}`}>
                 <span className="text-[15px] font-bold leading-tight text-sky-200/90" aria-label="rest">𝄽</span>
-                <span className="my-0.5 font-mono text-[10px] leading-none tabular-nums text-sky-200/85">{it.beat.toFixed(3)}</span>
-                <div className="flex items-center gap-1">
-                  <Step onClick={() => onAdjustItem(i, -0.125)} label="Shorten rest">−</Step>
-                  <Step onClick={() => onAdjustItem(i, 0.125)} label="Lengthen rest">+</Step>
-                  <button type="button" onClick={() => onRemoveItem(i)} aria-label="Remove rest" className="flex h-6 w-6 items-center justify-center rounded bg-white/10 text-white/70 hover:bg-red-500/40 hover:text-white">
-                    <X size={12} />
-                  </button>
-                </div>
-              </div>
+                <span className="mt-0.5 font-mono text-[10px] leading-none tabular-nums text-sky-200/80">{s.beat.toFixed(3)}</span>
+              </button>
             );
           }
-          const nextIsRest = items[i + 1]?.isRest;
           return (
-            <div key={i} className={`flex flex-col items-center rounded-lg border px-1.5 pb-1 pt-0.5 transition-colors ${active ? 'border-amber-400 bg-amber-400/20' : 'border-white/12 bg-white/5'}`}>
-              <span className="text-[15px] font-bold leading-tight text-white">{it.text}</span>
-              <span className="my-0.5 font-mono text-[10px] leading-none tabular-nums text-amber-200/85">{it.beat.toFixed(3)}</span>
-              <div className="flex items-center gap-1">
-                <Step onClick={() => onAdjustItem(i, -0.125)} label="Shorten syllable">−</Step>
-                <Step onClick={() => onAdjustItem(i, 0.125)} label="Lengthen syllable">+</Step>
-                {!nextIsRest && (
-                  <button type="button" onClick={() => onAddRest(i)} aria-label="Add rest after" className="flex h-6 items-center justify-center rounded bg-sky-400/15 px-1 text-[9px] font-semibold text-sky-200 hover:bg-sky-400/30">
-                    ＋쉼
-                  </button>
-                )}
-              </div>
-            </div>
+            <button key={i} type="button" onClick={() => onSelect(i)} className={`flex flex-col items-center rounded-lg border px-2 py-1 transition-colors ${ring} ${isActive ? 'border-amber-400 bg-amber-400/25' : 'border-white/12 bg-white/5'}`}>
+              <span className="text-[15px] font-bold leading-tight text-white">{s.text}</span>
+              <span className="mt-0.5 font-mono text-[10px] leading-none tabular-nums text-amber-200/80">{s.beat.toFixed(3)}</span>
+            </button>
           );
         })}
       </div>
 
-      <div className="mt-3 flex items-center justify-center">
+      <div className="mt-2 flex flex-shrink-0 items-center justify-center pb-0.5">
         <button type="button" onClick={onExport} className="flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-[12px] font-semibold text-amber-100 hover:bg-amber-500/25">
           <Download size={13} /> 내보내기 {editedCount > 0 ? `(${editedCount})` : ''}
         </button>
@@ -200,21 +203,26 @@ function lineTimingFrom(segments, lineToSegments, lineIndex) {
   return { items, lead };
 }
 
-// Convert an edited item list (syllables + rests, in order) back into the
-// stored shape: per-syllable beats + a { syllableIndex: beats } rest map.
-function itemsToTiming(items, lead) {
+// Convert the editor's ordered slot list (syllables + rests, rests allowed
+// anywhere including the very front) back into the stored shape: a leading rest
+// (lead), per-syllable beats, and a { syllableIndex: beats } trailing-rest map.
+// Rests before the first syllable fold into `lead`; rests after syllable k fold
+// into restsAfter[k]; adjacent rests merge.
+function slotsToTiming(slots) {
+  let lead = 0;
   const syllableBeats = [];
   const restsAfter = {};
   let sylCount = 0;
-  for (const it of items) {
-    if (it.isRest) {
-      if (sylCount > 0) restsAfter[sylCount - 1] = round3(it.beat);
+  for (const s of slots) {
+    if (s.isRest) {
+      if (sylCount === 0) lead = round3(lead + s.beat);
+      else restsAfter[sylCount - 1] = round3((restsAfter[sylCount - 1] || 0) + s.beat);
     } else {
-      syllableBeats.push(round3(it.beat));
+      syllableBeats.push(round3(s.beat));
       sylCount += 1;
     }
   }
-  const out = { lead: round3(lead || 0), syllableBeats };
+  const out = { lead, syllableBeats };
   if (Object.keys(restsAfter).length) out.restsAfter = restsAfter;
   return out;
 }
@@ -251,6 +259,7 @@ export default function App() {
   // --- Rhythm editor state -------------------------------------------------
   const [editMode, setEditMode] = useState(false);
   const [editLine, setEditLine] = useState(0);
+  const [selected, setSelected] = useState(-1); // selected tile index (or -1)
   const [showExport, setShowExport] = useState(false);
   // Per-line syllable-timing overrides: { [lineIndex]: { lead, syllableBeats } }.
   const [edits, setEdits] = useState(() => {
@@ -303,47 +312,48 @@ export default function App() {
     setBpm((b) => clampBpm((parseFloat(b) || SONG.defaultBpm) + delta));
   }, []);
 
-  // --- Rhythm editor: current line's units/beats/lead (reflects live edits) --
-  const editTiming = useMemo(
-    () => lineTimingFrom(segments, lineToSegments, editLine),
-    [segments, lineToSegments, editLine],
-  );
-  // Which syllable of the edited line is lit right now (for the chip highlight).
-  const activeUnitInLine = useMemo(() => {
+  // --- Rhythm editor: the current line as an ordered slot list (syllables +
+  // rests, a leading rest first when the line has a lead). Reflects live edits.
+  const editSlots = useMemo(() => {
+    const { items, lead } = lineTimingFrom(segments, lineToSegments, editLine);
+    const slots = [];
+    if (lead > 0) slots.push({ text: '', beat: lead, isRest: true });
+    for (const it of items) slots.push({ text: it.text, beat: it.beat, isRest: it.isRest });
+    return slots;
+  }, [segments, lineToSegments, editLine]);
+  const leadOffset = editSlots[0]?.isRest ? 1 : 0;
+  // Which tile is lit right now (maps the active unit into slot indices; the
+  // leading rest, if any, shifts everything by one).
+  const activeSlot = useMemo(() => {
     if (!editMode || unitIndex < 0) return -1;
     const segIdxs = lineToSegments[editLine] ?? [];
     const pos = segIdxs.indexOf(segmentIndex);
     if (pos < 0) return -1;
     let n = unitIndex;
     for (let i = 0; i < pos; i += 1) n += segments[segIdxs[i]]?.units.length ?? 0;
-    return n;
-  }, [editMode, unitIndex, segmentIndex, editLine, segments, lineToSegments]);
+    return n + leadOffset;
+  }, [editMode, unitIndex, segmentIndex, editLine, segments, lineToSegments, leadOffset]);
 
-  const writeLine = useCallback((li, next) => {
-    setEdits((prev) => ({ ...prev, [li]: next }));
-  }, []);
-  // Adjust one item's beat (syllable OR rest) by delta.
-  const adjustItem = useCallback((i, delta) => {
-    const items = editTiming.items.map((it, k) =>
-      k === i ? { ...it, beat: Math.max(0.125, round3(it.beat + delta)) } : it,
-    );
-    writeLine(editLine, itemsToTiming(items, editTiming.lead));
-  }, [editTiming, editLine, writeLine]);
-  // Insert a 0.5-beat rest right after item i (a syllable).
-  const addRest = useCallback((i) => {
-    const items = editTiming.items.slice();
-    items.splice(i + 1, 0, { text: '', beat: 0.5, isRest: true });
-    writeLine(editLine, itemsToTiming(items, editTiming.lead));
-  }, [editTiming, editLine, writeLine]);
-  const removeItem = useCallback((i) => {
-    const items = editTiming.items.filter((_, k) => k !== i);
-    writeLine(editLine, itemsToTiming(items, editTiming.lead));
-  }, [editTiming, editLine, writeLine]);
-  const adjustLead = useCallback((delta) => {
-    const lead = Math.max(0, round3(editTiming.lead + delta));
-    writeLine(editLine, itemsToTiming(editTiming.items, lead));
-  }, [editTiming, editLine, writeLine]);
+  const writeSlots = useCallback((slots) => {
+    setEdits((prev) => ({ ...prev, [editLine]: slotsToTiming(slots) }));
+  }, [editLine]);
+  const adjustSlot = useCallback((i, delta) => {
+    writeSlots(editSlots.map((s, k) => (k === i ? { ...s, beat: Math.max(0.125, round3(s.beat + delta)) } : s)));
+  }, [editSlots, writeSlots]);
+  // Insert a 0.5-beat rest at slot position `at` (0 = before the first tile,
+  // which folds into the line's lead).
+  const insertRestAt = useCallback((at) => {
+    const slots = editSlots.slice();
+    slots.splice(at, 0, { text: '', beat: 0.5, isRest: true });
+    writeSlots(slots);
+    setSelected(at); // keep the new rest selected for immediate tuning
+  }, [editSlots, writeSlots]);
+  const deleteSlot = useCallback((i) => {
+    writeSlots(editSlots.filter((_, k) => k !== i));
+    setSelected(-1);
+  }, [editSlots, writeSlots]);
   const resetLine = useCallback(() => {
+    setSelected(-1);
     setEdits((prev) => {
       const next = { ...prev };
       delete next[editLine];
@@ -353,12 +363,14 @@ export default function App() {
 
   const gotoEditLine = useCallback((delta) => {
     const next = (editLine + delta + TOTAL) % TOTAL;
+    setSelected(-1);
     setEditLine(next);
     seekToLine(next);
     setLoopLine(next);
     setIsPlaying(true);
   }, [editLine, seekToLine, setLoopLine, setIsPlaying]);
   const enterEdit = useCallback(() => {
+    setSelected(-1);
     setEditMode(true);
     setEditLine(lineIndex);
     seekToLine(lineIndex);
@@ -548,19 +560,19 @@ export default function App() {
           {editMode ? (
             <RhythmEditor
               lineIndex={editLine}
-              items={editTiming.items}
-              lead={editTiming.lead}
-              activeUnit={activeUnitInLine}
+              slots={editSlots}
+              activeSlot={activeSlot}
+              selected={selected}
               edited={Boolean(edits[editLine])}
               editedCount={Object.keys(edits).length}
               isPlaying={isPlaying}
+              onSelect={(i) => setSelected((s) => (s === i ? -1 : i))}
               onPrev={() => gotoEditLine(-1)}
               onNext={() => gotoEditLine(1)}
               onTogglePlay={() => setIsPlaying((p) => !p)}
-              onAdjustLead={adjustLead}
-              onAdjustItem={adjustItem}
-              onAddRest={addRest}
-              onRemoveItem={removeItem}
+              onAdjustSlot={adjustSlot}
+              onInsertRestAt={insertRestAt}
+              onDeleteSlot={deleteSlot}
               onReset={resetLine}
               onExport={() => setShowExport(true)}
             />
