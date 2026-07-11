@@ -1,47 +1,41 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
-import {
-  STORYBOARD,
-  STORYBOARD_CUES,
-  STORYBOARD_SCENES,
-} from '../data/storyboard.js';
-import {
-  SCENE_PROFILES,
-  SUPPORTED_CUES,
-  SUPPORTED_TRANSITIONS,
-} from '../components/three/ProceduralWorld.js';
+import { STORYBOARD, STORYBOARD_CUES, STORYBOARD_SCENES } from '../data/storyboard.js';
 
-test('Three.js renderer covers every storyboard scene plus the legacy day scene', () => {
-  assert.equal(Object.keys(SCENE_PROFILES).length, 31);
-  assert.ok(SCENE_PROFILES.day, 'legacy day scene is missing');
+const rendererSource = await readFile(
+  new URL('../components/ComeOverVisuals.jsx', import.meta.url),
+  'utf8',
+);
+
+test('2D renderer covers every storyboard scene plus the legacy day scene', () => {
+  const sceneMap = rendererSource.match(/const SCENES = \{([\s\S]*?)\n\s*\};/u);
+  assert.ok(sceneMap, 'SCENES map is missing from the 2D renderer');
+
+  const implemented = new Set(
+    [...sceneMap[1].matchAll(/\b([a-z]+):\s*scene[A-Z][A-Za-z]+/gu)].map((match) => match[1]),
+  );
+
+  assert.equal(implemented.size, 31);
+  assert.ok(implemented.has('day'), 'legacy day scene is missing');
   for (const scene of STORYBOARD_SCENES) {
-    assert.ok(SCENE_PROFILES[scene], `Three.js profile missing for ${scene}`);
+    assert.ok(implemented.has(scene), `2D scene missing for ${scene}`);
   }
 });
 
-test('Three.js renderer covers every line cue, word cue, and transition', () => {
-  const cues = new Set(SUPPORTED_CUES);
-  for (const cue of STORYBOARD_CUES) {
-    assert.ok(cues.has(cue), `Three.js cue missing for ${cue}`);
-  }
-  for (const entry of STORYBOARD) {
-    assert.ok(SUPPORTED_TRANSITIONS.includes(entry.transition), `transition missing for ${entry.transition}`);
-    for (const cue of Object.values(entry.wordCues || {})) {
-      assert.ok(cues.has(cue), `Three.js word cue missing for ${cue}`);
-    }
-  }
-  assert.ok(cues.has('beat'), 'generic beat cue is missing');
-});
+test('2D renderer recognizes every storyboard cue and transition', () => {
+  const cues = new Set([
+    ...STORYBOARD_CUES,
+    ...STORYBOARD.flatMap((entry) => Object.values(entry.wordCues || {})),
+  ]);
 
-test('Three.js scene profiles contain finite camera and staging data', () => {
-  for (const [name, profile] of Object.entries(SCENE_PROFILES)) {
-    assert.ok(profile.grade && profile.set, `${name}: missing grade or set`);
-    for (const key of ['camera', 'target', 'figure']) {
-      assert.equal(profile[key].length, 3, `${name}: ${key} must be a vec3`);
-      assert.ok(profile[key].every(Number.isFinite), `${name}: invalid ${key}`);
-    }
-    assert.ok(profile.rain >= 0 && profile.rain <= 1, `${name}: rain outside 0..1`);
-    assert.ok(profile.fogDensity > 0, `${name}: invalid fog density`);
+  for (const cue of cues) {
+    assert.ok(rendererSource.includes(`'${cue}'`), `2D cue missing for ${cue}`);
+  }
+
+  const transitions = new Set(STORYBOARD.map((entry) => entry.transition));
+  for (const transition of transitions) {
+    assert.ok(rendererSource.includes(`'${transition}'`), `2D transition missing for ${transition}`);
   }
 });
