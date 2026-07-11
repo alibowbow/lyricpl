@@ -109,59 +109,50 @@ function RhythmEditor({
 }) {
   const gridRef = useRef(null);
   const [drag, setDrag] = useState(null); // { from, moved } while dragging a rest
-  const [dropAt, setDropAt] = useState(null); // insertion index in the rest-removed list
-  const dragRef = useRef(null); dragRef.current = drag;
-  const dropAtRef = useRef(null); dropAtRef.current = dropAt;
-  const total = items.reduce((a, it) => a + it.beat, lead || 0);
+  const [dropAt, setDropAt] = useState(null); // insertion index (list minus dragged)
+  const startRef = useRef({ x: 0, y: 0 });
+  const total = items.reduce((a, it) => a + it.beat, 0);
 
-  // Nearest gap (reading order) → insertion index within the list minus the
-  // dragged tile. Measures the live tile rects, ignoring the dragged one.
-  const computeDrop = useCallback((x, y, from) => {
+  // Reading-order drop index: count the tiles (ignoring the dragged one) that
+  // sit before the pointer — deterministic and gap-accurate on a wrapping grid.
+  const computeDrop = (x, y, from) => {
     const grid = gridRef.current;
-    if (!grid) return null;
+    if (!grid) return 0;
     const els = [...grid.querySelectorAll('[data-idx]')]
       .map((el) => ({ idx: Number(el.dataset.idx), r: el.getBoundingClientRect() }))
-      .filter((c) => c.idx !== from)
-      .sort((a, b) => a.idx - b.idx);
-    if (!els.length) return 0;
-    let best = els[0];
-    let bestD = Infinity;
+      .filter((c) => c.idx !== from);
+    let count = 0;
     for (const c of els) {
-      const cx = c.r.left + c.r.width / 2;
-      const cy = c.r.top + c.r.height / 2;
-      const d = (x - cx) ** 2 + (y - cy) ** 2;
-      if (d < bestD) { bestD = d; best = c; }
+      const onRow = y >= c.r.top && y <= c.r.bottom;
+      const before = c.r.bottom < y || (onRow && x > c.r.left + c.r.width / 2);
+      if (before) count += 1;
     }
-    const bp = els.indexOf(best);
-    const after = y > best.r.bottom || (y >= best.r.top - 4 && x > best.r.left + best.r.width / 2);
-    return Math.min(els.length, Math.max(0, after ? bp + 1 : bp));
-  }, []);
+    return count;
+  };
 
-  const dragging = Boolean(drag);
-  useEffect(() => {
-    if (!dragging) return undefined;
-    const move = (e) => {
-      const d = dragRef.current;
-      if (!d) return;
-      const at = computeDrop(e.clientX, e.clientY, d.from);
-      setDropAt(at);
-      if (!d.moved) setDrag({ ...d, moved: true });
-    };
-    const up = () => {
-      const d = dragRef.current;
-      if (d && d.moved && dropAtRef.current != null) onMoveRest(d.from, dropAtRef.current);
-      setDrag(null);
-      setDropAt(null);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
-    return () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
-    };
-  }, [dragging, computeDrop, onMoveRest]);
+  // Pointer-capture drag: capture on the handle so every move/up routes here,
+  // touch-action:none stops the grid from scrolling, and a 5px threshold keeps
+  // a plain tap from reordering.
+  const onHandleDown = (i) => (e) => {
+    if (e.button != null && e.button > 0) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    startRef.current = { x: e.clientX, y: e.clientY };
+    setDrag({ from: i, moved: false });
+    setDropAt(null);
+  };
+  const onHandleMove = (e) => {
+    if (!drag) return;
+    const far = Math.hypot(e.clientX - startRef.current.x, e.clientY - startRef.current.y) > 5;
+    if (!drag.moved && !far) return;
+    e.preventDefault();
+    setDropAt(computeDrop(e.clientX, e.clientY, drag.from));
+    if (!drag.moved) setDrag({ ...drag, moved: true });
+  };
+  const onHandleUp = () => {
+    if (drag && drag.moved && dropAt != null) onMoveRest(drag.from, dropAt);
+    setDrag(null);
+    setDropAt(null);
+  };
 
   // Where the drop caret renders: before this full-list index (-1 = at the end).
   const remainingIdx = items.map((_, i) => i).filter((i) => i !== drag?.from);
@@ -215,8 +206,11 @@ function RhythmEditor({
           const chip = it.isRest ? (
             <div data-idx={i} className={`flex flex-col items-center rounded-lg border border-dashed px-1.5 pb-1 pt-0.5 transition-colors ${drag?.from === i ? 'opacity-30' : ''} ${isActive ? 'border-sky-300 bg-sky-400/25' : 'border-sky-400/50 bg-sky-400/10'}`}>
               <div
-                onPointerDown={(e) => { e.preventDefault(); setDrag({ from: i, moved: false }); setDropAt(null); }}
-                className="flex cursor-grab touch-none select-none flex-col items-center"
+                onPointerDown={onHandleDown(i)}
+                onPointerMove={onHandleMove}
+                onPointerUp={onHandleUp}
+                onPointerCancel={onHandleUp}
+                className={`flex touch-none select-none flex-col items-center ${drag?.from === i && drag.moved ? 'cursor-grabbing' : 'cursor-grab'}`}
                 aria-label="Drag rest"
               >
                 <span className="text-[15px] font-bold leading-tight text-sky-200" aria-label="rest">𝄽</span>
@@ -383,13 +377,21 @@ export default function App() {
     setBpm((b) => clampBpm((parseFloat(b) || SONG.defaultBpm) + delta));
   }, []);
 
-  // --- Rhythm editor: the current line's ordered items (syllables + any rests)
-  // and its separate lead. Reflects live edits.
-  const editTiming = useMemo(
-    () => lineTimingFrom(segments, lineToSegments, editLine),
-    [segments, lineToSegments, editLine],
-  );
-  // Which item (syllable/rest) is lit right now — for the chip highlight.
+  // --- Rhythm editor: the current line as an ordered list of tiles — a leading
+  // rest (when the line has a lead), then syllables with any rests between them.
+  // Modelling the lead as an ordinary front rest lets a rest be dragged all the
+  // way to the front and stay visible. Reflects live edits.
+  const editSlots = useMemo(() => {
+    const { items, lead } = lineTimingFrom(segments, lineToSegments, editLine);
+    const slots = [];
+    if (lead > 0) slots.push({ text: '', beat: lead, isRest: true });
+    for (const it of items) slots.push({ text: it.text, beat: it.beat, isRest: it.isRest });
+    return slots;
+  }, [segments, lineToSegments, editLine]);
+  const leadBeat = editSlots[0]?.isRest ? editSlots[0].beat : 0;
+  const leadOffset = editSlots[0]?.isRest ? 1 : 0;
+  // Which tile is lit right now — for the chip highlight (the front rest, if
+  // any, shifts the syllable indices by one).
   const activeItem = useMemo(() => {
     if (!editMode || unitIndex < 0) return -1;
     const segIdxs = lineToSegments[editLine] ?? [];
@@ -397,36 +399,44 @@ export default function App() {
     if (pos < 0) return -1;
     let n = unitIndex;
     for (let i = 0; i < pos; i += 1) n += segments[segIdxs[i]]?.units.length ?? 0;
-    return n;
-  }, [editMode, unitIndex, segmentIndex, editLine, segments, lineToSegments]);
+    return n + leadOffset;
+  }, [editMode, unitIndex, segmentIndex, editLine, segments, lineToSegments, leadOffset]);
 
-  const writeItems = useCallback((items) => {
-    setEdits((prev) => ({ ...prev, [editLine]: itemsToTiming(items, editTiming.lead) }));
-  }, [editLine, editTiming.lead]);
+  // Serialize the slot order back to storage (front rest → lead, others →
+  // restsAfter). itemsToTiming with lead 0 does exactly that.
+  const writeSlots = useCallback((slots) => {
+    setEdits((prev) => ({ ...prev, [editLine]: itemsToTiming(slots, 0) }));
+  }, [editLine]);
   const adjustItem = useCallback((i, delta) => {
-    writeItems(editTiming.items.map((it, k) => (k === i ? { ...it, beat: Math.max(0.125, round3(it.beat + delta)) } : it)));
-  }, [editTiming, writeItems]);
+    writeSlots(editSlots.map((s, k) => (k === i ? { ...s, beat: Math.max(0.125, round3(s.beat + delta)) } : s)));
+  }, [editSlots, writeSlots]);
+  // 리드 stepper edits the front rest (creating/removing it as needed).
   const adjustLead = useCallback((delta) => {
-    const lead = Math.max(0, round3(editTiming.lead + delta));
-    setEdits((prev) => ({ ...prev, [editLine]: itemsToTiming(editTiming.items, lead) }));
-  }, [editTiming, editLine]);
-  // One button adds a rest; it drops in at the end and is then dragged into place.
+    const slots = editSlots.slice();
+    if (slots[0]?.isRest) {
+      const beat = round3(slots[0].beat + delta);
+      if (beat <= 0) slots.shift();
+      else slots[0] = { ...slots[0], beat };
+    } else if (delta > 0) {
+      slots.unshift({ text: '', beat: round3(delta), isRest: true });
+    }
+    writeSlots(slots);
+  }, [editSlots, writeSlots]);
+  // One button adds a rest at the end; it is then dragged into place.
   const addRest = useCallback(() => {
-    writeItems([...editTiming.items, { text: '', beat: 0.5, isRest: true }]);
-  }, [editTiming, writeItems]);
+    writeSlots([...editSlots, { text: '', beat: 0.5, isRest: true }]);
+  }, [editSlots, writeSlots]);
   const deleteItem = useCallback((i) => {
-    writeItems(editTiming.items.filter((_, k) => k !== i));
-  }, [editTiming, writeItems]);
+    writeSlots(editSlots.filter((_, k) => k !== i));
+  }, [editSlots, writeSlots]);
   // Move a rest from index `from` to `to` (an index in the list with the rest
-  // removed). Keep rests after the first syllable (the front rest is the lead).
+  // removed). Position 0 = the very front (folds into the line's lead).
   const moveRest = useCallback((from, to) => {
-    const arr = editTiming.items.slice();
+    const arr = editSlots.slice();
     const [moved] = arr.splice(from, 1);
-    const firstSyl = arr.findIndex((it) => !it.isRest);
-    const at = Math.min(arr.length, Math.max(firstSyl + 1, to));
-    arr.splice(at, 0, moved);
-    writeItems(arr);
-  }, [editTiming, writeItems]);
+    arr.splice(Math.min(arr.length, Math.max(0, to)), 0, moved);
+    writeSlots(arr);
+  }, [editSlots, writeSlots]);
   const resetLine = useCallback(() => {
     setEdits((prev) => {
       const next = { ...prev };
@@ -632,8 +642,8 @@ export default function App() {
           {editMode ? (
             <RhythmEditor
               lineIndex={editLine}
-              items={editTiming.items}
-              lead={editTiming.lead}
+              items={editSlots}
+              lead={leadBeat}
               activeItem={activeItem}
               edited={Boolean(edits[editLine])}
               editedCount={Object.keys(edits).length}
