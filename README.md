@@ -12,11 +12,10 @@ the light of a softly glowing door, and reacts to the song's emotional cues.
 - **Hand-drawn 2D canvas visualizer** — 31 illustrated environments share a
   cinematic rainy-night palette, layered rain and reflections, atmospheric
   depth, expressive character animation, and polished scene transitions.
-- **Native pixel art** — code-authored character poses, brickwork, roof tiles,
-  shopfronts, lamps, window light, rain and stepped water reflections. The street,
-  alley, boulevard, neon, home, dawn, room and storm have dedicated pixel scenery;
-  all 31 scenes share an integer-upscaled Canvas buffer. No image assets or hosts.
-  See [art direction](docs/visual-art.md).
+- **Procedural pixel dioramas** — eight principal scenes with dimensional roofs,
+  building side walls, perspective stonework, warm window light, cast shadows and
+  wet reflections. Sharp pixel sprites and soft display-resolution lighting use
+  separate Canvas layers. All 31 lyric scenes remain supported; no image assets.
 - **Lyric-directed storytelling** — 46 storyboard entries drive locations,
   mood, knocks, heartbeats, phone and door light, storm pulses, memories,
   rowing, and the final dawn reveal.

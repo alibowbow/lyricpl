@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { drawPixelHead, drawPixelCharacter } from '../lib/pixelCharacter.js';
-import { drawPixelScene } from '../lib/pixelScenes.js';
+import { drawDiorama, compositeDioramaLight } from '../lib/dioramaScenes.js';
 
 // --- Animated multi-scene visualizer for "Come Over" -----------------------
 // A chibi idol character moves through 31 distinct scenes as the song plays.
@@ -2234,7 +2234,7 @@ export default function ComeOverVisuals({
       }
       if (A.drift > 0.01 && !['street','alley','citywalk','neon','house','dawn','room','storm'].includes(A.sceneCur)) tx += Math.sin(A.t * 0.03) * A.drift * L.w * 0.02;
       ctx.translate(Math.round(tx), Math.round(ty));
-      const isPixelScene = drawPixelScene(ctx, A, A.sceneCur, playing, reduced, idol);
+      const isPixelScene = drawDiorama(ctx, A, A.sceneCur, playing, reduced, idol);
       if (!isPixelScene) (SCENES[A.sceneCur] || sceneStreet)(playing);
 
       // ghost-trail echoes for the walking scenes
@@ -2315,6 +2315,7 @@ export default function ComeOverVisuals({
       output.imageSmoothingEnabled = false;
       output.clearRect(0, 0, canvas.width, canvas.height);
       output.drawImage(buffer, 0, 0, canvas.width, canvas.height);
+      compositeDioramaLight(output, A, canvas.width, canvas.height);
       // Expose the rendered scene, not the requested scene halfway through a cut.
       if (canvas.dataset.scene !== A.sceneCur) canvas.dataset.scene = A.sceneCur;
       const cutState = A.sceneCur === sceneRef.current && A.veil <= 0.01 ? 'settled' : 'changing';
@@ -2353,6 +2354,7 @@ export default function ComeOverVisuals({
       window.removeEventListener('resize', onResize);
       observer.disconnect();
       buffer.width = 0; buffer.height = 0;
+      if (A.diorama) { A.diorama.canvas.width = 0; A.diorama = null; }
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   }, [A]);

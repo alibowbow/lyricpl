@@ -1,32 +1,32 @@
-# Native Canvas pixel art
+# Procedural pixel dioramas
 
-Every visual is drawn in code. There are no generated illustrations, image
-downloads, texture atlases or runtime artwork dependencies.
+All artwork is authored with Canvas 2D primitives. There are no generated images,
+external artwork requests, raster textures, Three.js or WebGL dependencies.
 
-`pixelCharacter.js` defines the black-haired, charcoal-coated character in pixel
-coordinates. The face is a seventeen-pixel color map; body, lapels, scarf, cuffs,
-walking feet and knocking arm are rectangles on the same grid. Standing, seated,
-walking, smiling and knocking poses retain the original character identity.
+`dioramaScenes.js` supplies eight principal sets: street, alley, citywalk, neon,
+house, dawn, room and storm. Building side walls, roof planes, raised foundations,
+window recesses and converging pavement create miniature-set depth. The house
+uses identical architecture at night and dawn; its opening door reveals a lit
+hallway. Props are limited to useful architectural details, shutters, a lamp,
+crate, drain and interior furniture. No decorative grass or flowers are added.
 
-`pixelScenes.js` provides dedicated architecture for street, alley, citywalk,
-neon, house, dawn, room and storm. It draws brick courses, stepped roof tiles,
-window frames, curtains, layered skylines, shopfronts, lamps and a hallway behind
-the opening door. Night and dawn use the same house geometry. There are no flower
-pots, purple flowers or decorative grass. All other locations keep their existing
-Canvas composition and use the same pixel character and output grid.
+Static masonry, distant skylines, stone courses and light bounce are cached in a
+scene-sized canvas. Only actors, door motion, rain and reflections are redrawn.
+The cache is replaced on scene/size changes and released on component cleanup.
+The original 23 other scenes retain their lyric-specific compositions.
 
-The visible canvas displays an offscreen Canvas 2D buffer with nearest-neighbor
-scaling. Backing-store scale is an integer derived from DPR; image smoothing is
-disabled on both contexts and CSS uses `image-rendering: pixelated`. The grid
-therefore applies consistently to scenery, characters, rain and transitions.
-UI and lyrics are outside the buffer and retain their normal font rendering.
+`pixelCharacter.js` supplies the shared pixel character, facial expressions,
+walking, knocking and seated poses. Cast shadows and compressed reflections
+anchor the actor to the scene's ground plane.
 
-Skylines move at separate rates. Wet ground uses horizontal stepped highlights,
-sparse seeded ripple positions and foot-contact splashes. Palette variation and
-ordered boundary dithering are stable: no random noise texture covers the frame.
+The geometry buffer is integer-upscaled without smoothing. Display-resolution
+warm light halos and cool atmospheric haze are then composited separately, so
+light remains soft without blurring the sprite. Distant architecture receives a
+small cached blur; near-camera occluders are softly focused. This approximates
+selected HD-2D aesthetics in Canvas, rather than implementing a 3D renderer.
+Lighting fades with scene transitions. UI/lyric typography remains independent.
 
-The original 31 scene identifiers, all lyric cues, rhythm edits and transitions
-remain supported. Validate with `npm test`, `npm run build`, and a browser sweep
-through all scenes, including house approach, knocking, final-open, restart,
-reduced motion, parent resizing, and playback pause. Verify that no image asset
-requests are made and that each backing-store pixel block remains uniform.
+Validation: `npm test`, `npm run build`, and a browser sweep of all 31 scenes.
+Check playback controls, final-open, pause, reduced motion, parent resizing,
+no image requests and no runtime errors. Final pixels intentionally vary inside
+geometry-grid blocks because lighting is rendered at display resolution.
