@@ -12,10 +12,11 @@ the light of a softly glowing door, and reacts to the song's emotional cues.
 - **Hand-drawn 2D canvas visualizer** — 31 illustrated environments share a
   cinematic rainy-night palette, layered rain and reflections, atmospheric
   depth, expressive character animation, and polished scene transitions.
-- **Painted key scenes** — local anime background plates for the rainy street,
-  alley and home, with the same home at dawn, an animated door and hallway reveal,
-  contact splashes, live reflections and a shared cel-shaded character.
-  See [art direction](docs/visual-art.md) for asset registration and composition.
+- **Native pixel art** — code-authored character poses, brickwork, roof tiles,
+  shopfronts, lamps, window light, rain and stepped water reflections. The street,
+  alley, boulevard, neon, home, dawn, room and storm have dedicated pixel scenery;
+  all 31 scenes share an integer-upscaled Canvas buffer. No image assets or hosts.
+  See [art direction](docs/visual-art.md).
 - **Lyric-directed storytelling** — 46 storyboard entries drive locations,
   mood, knocks, heartbeats, phone and door light, storm pulses, memories,
   rowing, and the final dawn reveal.

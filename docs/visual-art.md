@@ -1,46 +1,32 @@
-# 2D art direction
+# Native Canvas pixel art
 
-The character keeps the original three-head proportions, black hair, charcoal
-coat and cream scarf. `celCharacter.js` shares the face, costume and lighting
-between standing, walking, knocking and seated poses across the existing scenes.
+Every visual is drawn in code. There are no generated illustrations, image
+downloads, texture atlases or runtime artwork dependencies.
 
-`paintedScenes.js` adds painted backgrounds to `street`, `alley`, `house` and
-`dawn`. Other locations retain their distinct procedural environments. All 31
-scene names and all lyric/rhythm data remain intact.
+`pixelCharacter.js` defines the black-haired, charcoal-coated character in pixel
+coordinates. The face is a seventeen-pixel color map; body, lapels, scarf, cuffs,
+walking feet and knocking arm are rectangles on the same grid. Standing, seated,
+walking, smiling and knocking poses retain the original character identity.
 
-## Local assets
+`pixelScenes.js` provides dedicated architecture for street, alley, citywalk,
+neon, house, dawn, room and storm. It draws brick courses, stepped roof tiles,
+window frames, curtains, layered skylines, shopfronts, lamps and a hallway behind
+the opening door. Night and dawn use the same house geometry. There are no flower
+pots, purple flowers or decorative grass. All other locations keep their existing
+Canvas composition and use the same pixel character and output grid.
 
-| File | Purpose |
-| --- | --- |
-| `public/art/alley.webp` | Readable blue nighttime street, wet pavement, restrained architecture |
-| `public/art/house.webp` | Closed door at night, amber window and porch lamp |
-| `public/art/dawn.webp` | Same house and framing under soft morning light |
-| `public/art/interior.webp` | Hallway revealed behind the animated door leaf |
+The visible canvas displays an offscreen Canvas 2D buffer with nearest-neighbor
+scaling. Backing-store scale is an integer derived from DPR; image smoothing is
+disabled on both contexts and CSS uses `image-rendering: pixelated`. The grid
+therefore applies consistently to scenery, characters, rain and transitions.
+UI and lyrics are outside the buffer and retain their normal font rendering.
 
-Artwork was created with the built-in image generator, then compressed to WebP.
-The user's art-direction correction removes decorative flowers, pots, climbing
-ivy and excessive foreground vegetation. Retain the architectural focus when
-extending the set; do not reintroduce purple flowers or garden decoration.
+Skylines move at separate rates. Wet ground uses horizontal stepped highlights,
+sparse seeded ripple positions and foot-contact splashes. Palette variation and
+ordered boundary dithering are stable: no random noise texture covers the frame.
 
-Production prompts specify clean contemporary painted anime backgrounds, no 3D,
-no people baked into the plates, no readable text and no baked falling rain.
-The dawn edit preserves the night house's geometry while changing only lighting.
-The hallway is a separate quiet domestic interior with warm light and no plants.
-
-The closed door leaf is registered at `(773, 272, 225, 477)` in the 1536×1024
-house plates. Rendering applies the same cover transform to the background,
-door, character approach and spill light. Changing the crop without updating
-this registration will detach the moving door from its frame.
-
-Rain behind/in front of the actor, puddle rings, contact splashes, actor reflection,
-door opening, interior reveal and local illumination remain animated Canvas 2D
-layers. Failed image requests fall back to the original procedural scene. Assets
-use Vite's base path and require no third-party image host or new runtime package.
-
-## Verification
-
-Run `npm test` and `npm run build`. In a browser, check the street, a complete
-approach/knock at the house, and the `final-open` cue after switching into dawn.
-Check the remaining scenes, pause, reduced motion, a parent-only resize and
-blocked `/art/*.webp` requests. The final-open cue must survive the scene cut,
-and a paused painted scene must not continue its camera or rain animation.
+The original 31 scene identifiers, all lyric cues, rhythm edits and transitions
+remain supported. Validate with `npm test`, `npm run build`, and a browser sweep
+through all scenes, including house approach, knocking, final-open, restart,
+reduced motion, parent resizing, and playback pause. Verify that no image asset
+requests are made and that each backing-store pixel block remains uniform.

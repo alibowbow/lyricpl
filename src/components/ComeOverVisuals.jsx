@@ -1,11 +1,11 @@
 import React, { useRef, useEffect } from 'react';
-import { drawCelHead, drawCelCharacter } from '../lib/celCharacter.js';
-import { createPaintedScenes } from '../lib/paintedScenes.js';
+import { drawPixelHead, drawPixelCharacter } from '../lib/pixelCharacter.js';
+import { drawPixelScene } from '../lib/pixelScenes.js';
 
 // --- Animated multi-scene visualizer for "Come Over" -----------------------
 // A chibi idol character moves through 31 distinct scenes as the song plays.
 // Scene-specific 2D transitions and a shared cinematic finish keep the art
-// readable without changing its hand-drawn rainy-night identity.
+// readable on a shared pixel grid while preserving the rainy-night identity.
 //   street citywalk (dusk) day — getting to you
 //   room train rooftop    — alone in the city at night
 //   house                 — the house, knocking on the glowing door
@@ -24,7 +24,7 @@ const PAL = {
 };
 
 // Shared finishing profiles. These never change scene composition; they only
-// give the existing painted layers a consistent lens, atmosphere and wet-film
+// give the existing procedural layers a consistent lens, atmosphere and wet-film
 // response. Objects are used instead of Sets to keep the hot-path lookup tiny.
 const WET_SCENES = {
   street: 1, citywalk: 1, house: 1, neon: 1, storm: 1, phonebooth: 1,
@@ -78,9 +78,11 @@ export default function ComeOverVisuals({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const output = canvas.getContext('2d');
+    if (!output) return;
+    const buffer = document.createElement('canvas');
+    const ctx = buffer.getContext('2d');
     if (!ctx) return;
-    const painted = createPaintedScenes();
 
     const setup = (w, h) => {
       const px = Math.max(3, Math.floor(h * 0.018));
@@ -135,13 +137,13 @@ export default function ComeOverVisuals({
     // --- chibi idol character (shared head, standing/walking, knock, seated) ---
     const characterStyle = () => ({ time: A.t, mood: A.mood, warm: A.sceneCur === 'dawn' ? .8 : A.sceneCur === 'house' ? .35 + A.doorOpen * .5 : .22 });
     const idolHead = (cx, faceCy, hu, look = 0) => {
-      drawCelHead(ctx, cx, faceCy, hu, { ...characterStyle(), look });
+      drawPixelHead(ctx, cx, faceCy, hu, { ...characterStyle(), look });
     };
     const idol = (cx, footY, p, options = {}) => {
-      drawCelCharacter(ctx, cx, footY, p, { ...characterStyle(), ...options });
+      drawPixelCharacter(ctx, cx, footY, p, { ...characterStyle(), ...options });
     };
     const idolSit = (cx, hipY, p, options = {}) => {
-      drawCelCharacter(ctx, cx, hipY, p, { ...characterStyle(), seated: true, ...options });
+      drawPixelCharacter(ctx, cx, hipY, p, { ...characterStyle(), seated: true, ...options });
     };
 
     const stars = (alpha) => {
@@ -2221,6 +2223,8 @@ export default function ComeOverVisuals({
       }
 
       ctx.clearRect(0, 0, L.w, L.h);
+      ctx.fillStyle = '#172d45';
+      ctx.fillRect(0, 0, L.w, L.h);
       ctx.save();
       let tx = 0;
       let ty = 0;
@@ -2228,10 +2232,10 @@ export default function ComeOverVisuals({
         tx += (Math.random() - 0.5) * A.cameraShake * L.px * 2.2;
         ty += (Math.random() - 0.5) * A.cameraShake * L.px * 2.2;
       }
-      if (A.drift > 0.01) tx += Math.sin(A.t * 0.03) * A.drift * L.w * 0.02;
-      ctx.translate(tx, ty);
-      const isPainted = painted.draw(ctx, A, A.sceneCur, playing, reduced, idol);
-      if (!isPainted) (SCENES[A.sceneCur] || sceneStreet)(playing);
+      if (A.drift > 0.01 && !['street','alley','citywalk','neon','house','dawn','room','storm'].includes(A.sceneCur)) tx += Math.sin(A.t * 0.03) * A.drift * L.w * 0.02;
+      ctx.translate(Math.round(tx), Math.round(ty));
+      const isPixelScene = drawPixelScene(ctx, A, A.sceneCur, playing, reduced, idol);
+      if (!isPixelScene) (SCENES[A.sceneCur] || sceneStreet)(playing);
 
       // ghost-trail echoes for the walking scenes
       if (A.ghosts.length && WALK_SCENES[A.sceneCur]) {
@@ -2292,7 +2296,7 @@ export default function ComeOverVisuals({
         ctx.fillRect(0, 0, L.w, L.h);
       }
 
-      if (!isPainted) drawCinematicFinish(A.sceneCur);
+      // The shared low-resolution buffer keeps all legacy scenes on the same pixel grid.
 
       // cached edge vignette — cinematic depth at zero per-frame gradient cost
       if (!A.vig || A.vig.w !== L.w || A.vig.h !== L.h) {
@@ -2308,6 +2312,9 @@ export default function ComeOverVisuals({
       ctx.fillRect(0, 0, L.w, L.h);
 
       drawTransitionOverlay();
+      output.imageSmoothingEnabled = false;
+      output.clearRect(0, 0, canvas.width, canvas.height);
+      output.drawImage(buffer, 0, 0, canvas.width, canvas.height);
       // Expose the rendered scene, not the requested scene halfway through a cut.
       if (canvas.dataset.scene !== A.sceneCur) canvas.dataset.scene = A.sceneCur;
       const cutState = A.sceneCur === sceneRef.current && A.veil <= 0.01 ? 'settled' : 'changing';
@@ -2321,14 +2328,20 @@ export default function ComeOverVisuals({
       const cw = parent.clientWidth, chh = parent.clientHeight;
       if (!cw || !chh) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = cw * dpr;
-      canvas.height = chh * dpr;
+      const pixelScale = Math.max(2, Math.round(dpr * 1.5));
+      const logicalW = Math.max(1, Math.round(cw * dpr / pixelScale));
+      const logicalH = Math.max(1, Math.round(chh * dpr / pixelScale));
+      canvas.width = logicalW * pixelScale;
+      canvas.height = logicalH * pixelScale;
+      buffer.width = logicalW;
+      buffer.height = logicalH;
+      canvas.dataset.pixelScale = String(pixelScale);
+      canvas.dataset.logicalWidth = String(logicalW);
       canvas.style.width = `${cw}px`;
       canvas.style.height = `${chh}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      setup(cw, chh);
+      ctx.imageSmoothingEnabled = false;
+      output.imageSmoothingEnabled = false;
+      setup(logicalW, logicalH);
     };
 
     onResize();
@@ -2339,14 +2352,14 @@ export default function ComeOverVisuals({
     return () => {
       window.removeEventListener('resize', onResize);
       observer.disconnect();
-      painted.dispose();
+      buffer.width = 0; buffer.height = 0;
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   }, [A]);
 
   return (
     <div className="relative h-full w-full overflow-hidden">
-      <canvas ref={canvasRef} className="block h-full w-full" />
+      <canvas ref={canvasRef} className="block h-full w-full" style={{ imageRendering: 'pixelated' }} />
     </div>
   );
 }
