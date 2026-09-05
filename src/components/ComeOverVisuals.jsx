@@ -16,11 +16,11 @@ const SIL = '#0a0b16';
 const RIM = '#33405f';
 const TAU = Math.PI * 2;
 
-// "Come Over" character — a chibi (3-head) idol: black hair, charcoal coat, cream scarf.
+// "Come Over" character — a chibi (3-head) idol: black hair, charcoal coat, open collar.
 const PAL = {
   hair: '#16161e', hairHi: '#3a3a4c', skin: '#f4ceaa',
   coat: '#2a2d38', coatShade: '#191b24', inner: '#33333f',
-  pants: '#181820', scarf: '#e8e0d0',
+  pants: '#181820',
 };
 
 // Shared finishing profiles. These never change scene composition; they only
@@ -2314,6 +2314,11 @@ export default function ComeOverVisuals({
       drawTransitionOverlay();
       output.imageSmoothingEnabled = false;
       output.clearRect(0, 0, canvas.width, canvas.height);
+      if (isPixelScene && A.diorama?.scene === A.sceneCur) {
+        output.imageSmoothingEnabled = true;
+        output.drawImage(A.diorama.canvas, 0, 0, canvas.width, canvas.height);
+        output.imageSmoothingEnabled = false;
+      }
       output.drawImage(buffer, 0, 0, canvas.width, canvas.height);
       compositeDioramaLight(output, A, canvas.width, canvas.height);
       // Expose the rendered scene, not the requested scene halfway through a cut.
@@ -2365,3 +2370,4 @@ export default function ComeOverVisuals({
     </div>
   );
 }
+

@@ -24,38 +24,51 @@ function wall(c,x,y,w,h,seed=0,morning=false){
  for(let yy=0;yy<h;yy+=5)for(let xx=-8;xx<w;xx+=12){
   const bx=x+xx+(yy%10?6:0),n=hash(xx+yy*53+seed);
   rect(c,bx,y+yy,11,4,(morning?['#847d7c','#958985','#706f75','#8d817b']:['#535965','#59606a','#414e5c','#616570'])[Math.floor(n*4)]);
-  if(n>.5)rect(c,bx+1,y+yy,9,1,morning?'#a2968b':'#6d737a');
+  c.fillStyle=morning?'rgba(201,185,162,.22)':'rgba(142,160,169,.18)';c.fillRect(bx+.8,y+yy+.4,9.5,.45);
+  if(n>.55){c.fillStyle='rgba(18,32,45,.18)';c.fillRect(bx+2+n*3,y+yy+2,3,.5);}
+
  }
  c.restore();
 }
 function roof(c,x,y,w,depth,morning){
  const slope=w*.18;
- poly(c,[[x-7,y],[x+slope,y-depth],[x+w+slope+5,y-depth],[x+w+8,y]],'#202c3d');
- for(let row=0;row<7;row++){
-  const f=row/7,yy=y-depth+f*depth,left=x+slope*(1-f),right=x+w+slope*(1-f);
-  line(c,left,yy,right,yy,morning?'#758087':'#4a6576');
-  for(let xx=left+(row%2)*4;xx<right;xx+=8)line(c,xx,yy,xx-2,yy+depth/7-1,morning?'#414f60':'#283d52');
+ const outline=[[x-7,y],[x+slope,y-depth],[x+w+slope+5,y-depth],[x+w+8,y]];
+ poly(c,outline,'#203044');
+ c.save();c.beginPath();outline.forEach(([xx,yy],i)=>i?c.lineTo(xx,yy):c.moveTo(xx,yy));c.closePath();c.clip();
+ // Overlapping filled slate tiles, with shallow bevels instead of a wire grid.
+ for(let row=0;row<10;row++){
+  const f=row/10,yy=y-depth+f*depth,left=x+slope*(1-f),th=depth/10;
+  for(let col=-1;col<w/6+3;col++){
+   const tx=left+col*6+(row%2)*3,seed=hash(row*97+col);
+   const shade=morning?['#687886','#73818a','#56697c']:['#344d62','#405a6d','#2f455b'];
+   c.fillStyle=shade[Math.floor(seed*3)];c.fillRect(tx,yy,5.5,th-.4);
+   c.fillStyle=morning?'#9ba6a5':'#708792';c.fillRect(tx+.4,yy+th-1.2,4.7,.5);
+   c.fillStyle='rgba(8,21,36,.3)';c.fillRect(tx,yy,.6,th);
+  }
  }
- line(c,x+slope,y-depth,x+w+slope,y-depth,'#a4a3a0',2);
- rect(c,x-7,y,w+15,3,'#182635');rect(c,x-5,y+3,w+10,2,'#819095');
+ c.restore();line(c,x+slope,y-depth,x+w+slope,y-depth,'#879797',1);
+ rect(c,x-7,y,w+15,2,'#182635');rect(c,x-5,y+2,w+10,1,'#788991');
 }
 function ground(c,w,h,horizon,morning){
- const g=c.createLinearGradient(0,horizon,0,h);g.addColorStop(0,morning?'#8f8a86':'#526272');g.addColorStop(1,morning?'#414e60':'#1b2d40');c.fillStyle=g;c.fillRect(0,horizon,w,h-horizon);
- // Perspective stone courses: increasing tile size and widening joints toward camera.
+ const g=c.createLinearGradient(0,horizon,0,h);g.addColorStop(0,morning?'#878983':'#485d6b');g.addColorStop(1,morning?'#535d66':'#213648');c.fillStyle=g;c.fillRect(0,horizon,w,h-horizon);
+ // Rounded, chipped cobbles grow toward the camera; subdued joints avoid visual clutter.
  let prev=horizon;
- for(let row=1;row<=18;row++){
-  const f=row/18,y=horizon+(h-horizon)*f*f,dy=y-prev,size=5+f*32;
+ for(let row=1;row<=26;row++){
+  const f=row/26,y=horizon+(h-horizon)*f*f,dy=y-prev,size=3+f*17;
   for(let col=-1;col<w/size+1;col++){
-   const x=col*size+(row%2)*size*.5,n=hash(row*61+col*7);
-   rect(c,x+1,prev+1,size-2,Math.max(1,dy-1),(morning?['#737980','#858486','#666f7b','#8e8d8b']:['#334959','#3e5260','#293e50','#4b5b68'])[Math.floor(n*4)]);
-   line(c,x+2,prev+1,x+size-3,prev+1,morning?'#8e8e89':'#4d626f');
-   if(n>.74)line(c,x+size*.4,prev+2,x+size*.64,y-1,'#233c50');
+   const x=col*size+(row%2)*size*.5,n=hash(row*61+col*7),inset=.35+f*.4;
+   const top=prev+.4,bottom=y-.4,left=x+inset,right=x+size-inset,ch=Math.min(1.5,dy*.22);
+   c.beginPath();c.moveTo(left+ch,top);c.lineTo(right-ch,top);c.lineTo(right,top+ch);c.lineTo(right-.5,bottom-ch);c.lineTo(right-ch,bottom);c.lineTo(left+ch,bottom);c.lineTo(left,bottom-ch);c.lineTo(left,top+ch);c.closePath();
+   c.fillStyle=(morning?['#77807f','#858883','#6c787d','#8a8a81']:['#405565','#4a5e6b','#354d60','#526570'])[Math.floor(n*4)];c.fill();
+   c.strokeStyle=morning?'rgba(207,199,167,.27)':'rgba(164,190,196,.21)';c.lineWidth=.45;c.beginPath();c.moveTo(left+ch,top+.3);c.lineTo(right-ch,top+.3);c.stroke();
+   if(n>.7&&dy>3){c.fillStyle='rgba(17,35,47,.15)';c.fillRect(left+size*.25,top+dy*.35,size*.28,.55);}
   }prev=y;
  }
- // Long shallow puddles preserve the stones underneath.
- for(let i=0;i<18;i++){
-  const x=hash(i+48)*w,y=horizon+(h-horizon)*(.12+hash(i+9)*.87),s=6+hash(i+33)*w*.12;
-  c.save();c.globalAlpha=.35;poly(c,[[x-s,y],[x+s*.8,y-1],[x+s,y+2],[x-s*.7,y+3]],'#80a8b5');c.restore();
+ // Dark puddle interiors with thin sky-reflecting edges.
+ for(let i=0;i<13;i++){
+  const x=hash(i+48)*w,y=horizon+(h-horizon)*(.12+hash(i+9)*.87),s=6+hash(i+33)*w*.09;
+  c.save();c.globalAlpha=.24;poly(c,[[x-s,y],[x+s*.8,y-1],[x+s,y+2],[x-s*.7,y+3]],'#172d3d');
+  c.globalAlpha=.2;line(c,x-s*.7,y+3,x+s*.8,y+2,'#a9c4c9',.5);c.restore();
  }
 }
 function sky(c,w,h,morning){
@@ -82,7 +95,7 @@ function homeSet(c,w,h,morning){
  for(let i=1;i<fh/6;i++)line(c,x+fw,y+i*6,x+fw+side,y-rise+i*6,morning?'#716c72':'#435260');
  for(let i=1;i<5;i++)line(c,x+fw+i*side/5,y-i*rise/5,x+fw+i*side/5,gy-i*rise/5,'#213447');
  wall(c,x,y,fw,fh,5,morning);
- poly(c,[[x+fw-3,y],[x+fw+side+4,y-rise],[x+fw+side-w*.03,y-rise-h*.13],[x+fw+fw*.18,y-h*.13]],'#26364a');
+ poly(c,[[x+fw-3,y],[x+fw+side+4,y-rise],[x+fw+fw*.18,y-h*.13]],'#26364a');
  roof(c,x,y,fw,h*.13,morning);
  wall(c,x+fw*.18,y-h*.2,fw*.065,h*.13,12,morning);rect(c,x+fw*.18-2,y-h*.2,fw*.065+4,3,'#a4a19a');
  // Corner quoins and drainpipe.
@@ -139,7 +152,7 @@ function streetSet(c,w,h,scene){
  // Lamp on the right side of the walking plane.
  const lx=w*.73,ly=h*.4;
  rect(c,lx,ly,2,gy-ly,'#172b38');rect(c,lx-2,gy-2,6,4,'#6c8289');line(c,lx,ly,lx-9,ly-4,'#738991');rect(c,lx-13,ly-5,8,7,'#253b47');rect(c,lx-11,ly-4,4,5,'#ffe6a7');
- return {gy,lights:[[lx-9,ly, w*.2],[w*.47,h*.49,w*.14],[w*.14,h*.5,w*.13]],actorY:gy,actorX:w*.47};
+ return {gy,lights:[[lx-9,ly, w*.2],[w*.19,h*.43,w*.13]],actorY:gy,actorX:w*.47};
 }
 function roomSet(c,w,h){
  rect(c,0,0,w,h,'#323b4b');
@@ -162,7 +175,7 @@ export function drawDiorama(c,A,scene,playing,reduced,actor){
  const {w,h,px:p}=A.layout,t=A.t,home=scene==='house'||scene==='dawn',morning=scene==='dawn';
  // Static masonry is cached, avoiding thousands of primitive draws every frame.
  if(!A.diorama||A.diorama.scene!==scene||A.diorama.w!==w||A.diorama.h!==h){
-  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const cc=canvas.getContext('2d');
+  const canvas=document.createElement('canvas');canvas.width=w*2;canvas.height=h*2;const cc=canvas.getContext('2d');cc.scale(2,2);
   const set=home?homeSet(cc,w,h,morning):scene==='room'?roomSet(cc,w,h):streetSet(cc,w,h,scene);
   // Local light pools are baked into the set, with broad low-contrast bounce.
   cc.save();cc.globalCompositeOperation='screen';
@@ -170,7 +183,9 @@ export function drawDiorama(c,A,scene,playing,reduced,actor){
   cc.restore();
   A.diorama={canvas,w,h,scene,...set};
  }
- const D=A.diorama;c.drawImage(D.canvas,0,0);
+ const D=A.diorama;
+ // The detailed backdrop is composited directly to the display canvas.
+ c.clearRect(0,0,w,h);
  if(home){
   const d=D.door,open=smooth(A.doorOpen),leaf=Math.max(2,d.w*Math.cos(open*1.48));
   rect(c,d.x,d.y,d.w,d.h,'#b6875c');rect(c,d.x+d.w*.2,d.y+3,d.w*.65,d.h*.78,'#eac68a');rect(c,d.x+d.w*.4,d.y+d.h*.17,d.w*.3,d.h*.57,'#fff0bc');
@@ -198,7 +213,7 @@ export function drawDiorama(c,A,scene,playing,reduced,actor){
  if(!morning&&scene!=='room'){
   for(let i=0;i<(scene==='storm'?85:42);i++){
    const depth=.5+hash(i)*1.2,xx=(hash(i+71)*w-t*.14*depth+w*100)%w,yy=(hash(i+20)*h+t*depth)%(h+12)-8;
-   c.save();c.globalAlpha=.3+depth*.2;line(c,xx,yy,xx-1,yy+2*depth,'#bdd2db');c.restore();
+   c.save();c.globalAlpha=.16+depth*.12;line(c,xx,yy,xx-1,yy+2*depth,'#bdd2db');c.restore();
   }
   for(let i=0;i<12;i++){const ph=(t*.018+i*.17)%1;c.save();c.globalAlpha=(1-ph)*.25;rect(c,hash(i+3)*w,D.gy+hash(i+81)*(h-D.gy),2+ph*5,1,'#b7c9ce');c.restore();}
  }
@@ -209,7 +224,7 @@ export function compositeDioramaLight(c,A,width,height){
  const D=A.diorama;if(!D||D.scene!==A.sceneCur)return;
  const sx=width/D.w,sy=height/D.h;
  c.save();c.scale(sx,sy);c.globalAlpha=A.veil<=.01?1:1-Math.min(1,A.veil*1.1);c.globalCompositeOperation='screen';
- for(const [x,y,r] of D.lights){glow(c,x,y,r,'rgba(255,179,86,.32)');glow(c,x,y,r*.22,'rgba(255,224,163,.32)');}
+ for(const [x,y,r] of D.lights){glow(c,x,y,r,'rgba(255,179,86,.23)');glow(c,x,y,r*.22,'rgba(255,224,163,.32)');}
  if(A.sceneCur==='dawn')glow(c,D.w*.82,D.h*.25,D.w*.58,'rgba(255,194,133,.28)');
  // Thin cool haze lies behind the focal ground plane; no full-frame blur.
  const haze=c.createLinearGradient(0,D.h*.35,0,D.h*.7);haze.addColorStop(0,'rgba(126,178,199,0)');haze.addColorStop(.5,'rgba(126,178,199,.08)');haze.addColorStop(1,'rgba(126,178,199,0)');c.fillStyle=haze;c.fillRect(0,D.h*.35,D.w,D.h*.35);
@@ -220,3 +235,4 @@ export function compositeDioramaLight(c,A,width,height){
  poly(c,[[D.w*.91,D.h],[D.w+5,D.h*.89],[D.w+5,D.h+5]],'rgba(9,23,35,.65)');
  c.restore();
 }
+

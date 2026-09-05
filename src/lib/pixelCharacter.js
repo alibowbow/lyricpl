@@ -19,7 +19,7 @@ const HEAD = [
   '.....sssssss.....',
   '.......sss.......',
 ];
-const COLORS = { h: INK, m: '#34415d', l: '#657494', s: '#f3cda8', d: '#cc967d' };
+const COLORS = { h: INK, m: '#34415d', l: '#536580', s: '#f3cda8', d: '#cc967d' };
 
 function rect(c,x,y,w,h,color) {
   c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));
@@ -83,10 +83,13 @@ export function drawPixelCharacter(c,cx,footY,p,options={}) {
     R(22+reach,hy,2,3,'#f3cda8');R(23+reach,hy,1,1,'#fff0c5');
   }else if(seated){R(16,24,3,4,'#53617c');R(12,27,5,2,'#e3b995');}
   else{R(18,21,2,8,'#53617c');R(17,28,2,2,'#303e59');}
-  // Scarf tail moves a pixel behind the gait; no smoothed vector curves.
-  const tail=Math.round(Math.sin(time*.045-1)*.8);
-  R(11,18,4,6,'#c5c1b5');R(12+tail,23,3,3,'#e5dac0');
-  R(5,16,14,3,'#eee1bf');R(6,19,11,1,'#b1afa6');R(6,16,11,1,'#fff1cd');
-  face(c,x+3*s,y, s,{time,look,mood,warm});
+  // Open charcoal collar and a dark knit shirt; the neck remains visible.
+  R(9,15,6,4,'#c8947a');R(10,16,4,2,'#efc3a0');
+  R(8,18,8,5,'#202c3e');R(10,18,4,1,'#637082');
+  R(6,17,3,3,'#697385');R(7,20,2,2,'#515e73');
+  R(16,17,3,3,'#738093');R(15,20,2,2,'#55657b');
+  R(10,24,1,6,'#48566c');R(16,27,2,1,'#88909c');
+  face(c,x+4.5*s,y+1.5*s,s*.85,{time,look,mood,warm});
   if(warm>.45)R(19,23,1,6,'#d5b892');
 }
+
