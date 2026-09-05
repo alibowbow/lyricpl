@@ -1,4 +1,6 @@
 import React, { useRef, useEffect } from 'react';
+import { drawCelHead, drawCelCharacter } from '../lib/celCharacter.js';
+import { createPaintedScenes } from '../lib/paintedScenes.js';
 
 // --- Animated multi-scene visualizer for "Come Over" -----------------------
 // A chibi idol character moves through 31 distinct scenes as the song plays.
@@ -77,6 +79,8 @@ export default function ComeOverVisuals({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const painted = createPaintedScenes();
 
     const setup = (w, h) => {
       const px = Math.max(3, Math.floor(h * 0.018));
@@ -129,298 +133,15 @@ export default function ComeOverVisuals({
     };
 
     // --- chibi idol character (shared head, standing/walking, knock, seated) ---
+    const characterStyle = () => ({ time: A.t, mood: A.mood, warm: A.sceneCur === 'dawn' ? .8 : A.sceneCur === 'house' ? .35 + A.doorOpen * .5 : .22 });
     const idolHead = (cx, faceCy, hu, look = 0) => {
-      const topY = faceCy - 0.54 * hu, chinY = faceCy + 0.46 * hu;
-      const headRx = 0.46 * hu, headRy = 0.52 * hu;
-      // face — the same silhouette, with a warm key light and a cool lower
-      // bounce so the small expression remains readable against every scene.
-      const skinLight = ctx.createLinearGradient(cx - headRx, topY, cx + headRx, chinY);
-      skinLight.addColorStop(0, '#ffe0bd');
-      skinLight.addColorStop(0.58, PAL.skin);
-      skinLight.addColorStop(1, '#dcae8d');
-      ctx.fillStyle = skinLight;
-      ctx.beginPath();
-      ctx.moveTo(cx - headRx, faceCy);
-      ctx.quadraticCurveTo(cx - headRx, faceCy + 0.42 * hu, cx, chinY);
-      ctx.quadraticCurveTo(cx + headRx, faceCy + 0.42 * hu, cx + headRx, faceCy);
-      ctx.quadraticCurveTo(cx + headRx, faceCy - headRy, cx, faceCy - headRy);
-      ctx.quadraticCurveTo(cx - headRx, faceCy - headRy, cx - headRx, faceCy);
-      ctx.closePath();
-      ctx.fill();
-      // ears
-      ctx.beginPath(); ctx.ellipse(cx - headRx + 0.01 * hu, faceCy + 0.06 * hu, 0.06 * hu, 0.1 * hu, 0, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(cx + headRx - 0.01 * hu, faceCy + 0.06 * hu, 0.06 * hu, 0.1 * hu, 0, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(167,98,88,0.24)'; ctx.lineWidth = 0.018 * hu;
-      ctx.beginPath(); ctx.arc(cx - headRx + 0.025 * hu, faceCy + 0.07 * hu, 0.035 * hu, -1.2, 1.25); ctx.stroke();
-      ctx.beginPath(); ctx.arc(cx + headRx - 0.025 * hu, faceCy + 0.07 * hu, 0.035 * hu, 1.9, 4.35); ctx.stroke();
-      // feather-light face highlight and chin shade (no hard outline)
-      const faceGlow = ctx.createRadialGradient(
-        cx - 0.16 * hu, faceCy - 0.08 * hu, 0,
-        cx - 0.1 * hu, faceCy, 0.48 * hu,
-      );
-      faceGlow.addColorStop(0, 'rgba(255,247,225,0.2)');
-      faceGlow.addColorStop(1, 'rgba(255,247,225,0)');
-      ctx.fillStyle = faceGlow;
-      ctx.beginPath(); ctx.ellipse(cx, faceCy + 0.01 * hu, headRx * 0.9, headRy * 0.86, 0, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(116,73,70,0.13)'; ctx.lineWidth = 0.025 * hu;
-      ctx.beginPath(); ctx.arc(cx, faceCy + 0.08 * hu, headRx * 0.9, 0.12 * Math.PI, 0.88 * Math.PI); ctx.stroke();
-      // subtle blush
-      ctx.fillStyle = 'rgba(220,130,120,0.16)';
-      ctx.beginPath(); ctx.ellipse(cx - 0.27 * hu, faceCy + 0.23 * hu, 0.075 * hu, 0.04 * hu, 0, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(cx + 0.27 * hu, faceCy + 0.23 * hu, 0.075 * hu, 0.04 * hu, 0, 0, TAU); ctx.fill();
-      // eyes, brows and mouth follow the current mood; a periodic blink keeps
-      // the face alive. moods: 'wist' (lonely), 'sad', 'hope', 'smile', 'neutral'.
-      // `look` shifts the features toward the walking direction (3/4 view).
-      const mood = A.mood || 'neutral';
-      const fcx = cx + look * 0.085 * hu;
-      const eyeY = faceCy + 0.14 * hu, eyeDx = 0.18 * hu, ew = 0.105 * hu, eh = 0.12 * hu;
-      const blink = ((A.t + 37) % 210) < 7;
-      [-1, 1].forEach((s) => {
-        const ex = fcx + s * eyeDx;
-        if (blink || mood === 'smile') {
-          // closed lids: a happy arch for smiles, a soft line mid-blink
-          ctx.strokeStyle = '#2a2230'; ctx.lineWidth = 0.045 * hu; ctx.lineCap = 'round';
-          ctx.beginPath();
-          if (mood === 'smile' && !blink) ctx.arc(ex, eyeY + eh * 0.4, ew * 0.95, Math.PI * 1.12, Math.PI * 1.88);
-          else { ctx.moveTo(ex - ew * 0.8, eyeY); ctx.lineTo(ex + ew * 0.8, eyeY); }
-          ctx.stroke();
-        } else {
-          const droop = mood === 'sad' ? 0.78 : mood === 'wist' ? 0.9 : 1;
-          ctx.fillStyle = '#2a2230';
-          ctx.beginPath(); ctx.ellipse(ex, eyeY + (1 - droop) * eh * 0.5, ew, eh * droop, 0, 0, TAU); ctx.fill();
-          ctx.fillStyle = 'rgba(255,255,255,0.85)';
-          ctx.beginPath(); ctx.arc(ex - 0.03 * hu, eyeY - 0.03 * hu * droop, 0.028 * hu, 0, TAU); ctx.fill();
-        }
-      });
-      // brows: worried inner-lift when sad, raised arch when hopeful
-      ctx.strokeStyle = PAL.hair; ctx.lineWidth = 0.04 * hu; ctx.lineCap = 'round';
-      const bY = eyeY - 0.2 * hu;
-      if (mood === 'sad') {
-        ctx.beginPath(); ctx.moveTo(fcx - eyeDx - 0.1 * hu, bY + 0.02 * hu); ctx.quadraticCurveTo(fcx - eyeDx, bY, fcx - eyeDx + 0.09 * hu, bY - 0.045 * hu); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(fcx + eyeDx - 0.09 * hu, bY - 0.045 * hu); ctx.quadraticCurveTo(fcx + eyeDx, bY, fcx + eyeDx + 0.1 * hu, bY + 0.02 * hu); ctx.stroke();
-      } else if (mood === 'hope') {
-        ctx.beginPath(); ctx.moveTo(fcx - eyeDx - 0.1 * hu, bY - 0.02 * hu); ctx.quadraticCurveTo(fcx - eyeDx, bY - 0.075 * hu, fcx - eyeDx + 0.09 * hu, bY - 0.025 * hu); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(fcx + eyeDx - 0.09 * hu, bY - 0.025 * hu); ctx.quadraticCurveTo(fcx + eyeDx, bY - 0.075 * hu, fcx + eyeDx + 0.1 * hu, bY - 0.02 * hu); ctx.stroke();
-      } else {
-        ctx.beginPath(); ctx.moveTo(fcx - eyeDx - 0.1 * hu, bY); ctx.quadraticCurveTo(fcx - eyeDx, bY - 0.03 * hu, fcx - eyeDx + 0.09 * hu, bY - 0.005 * hu); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(fcx + eyeDx - 0.09 * hu, bY - 0.005 * hu); ctx.quadraticCurveTo(fcx + eyeDx, bY - 0.03 * hu, fcx + eyeDx + 0.1 * hu, bY); ctx.stroke();
-      }
-      // nose hint
-      ctx.strokeStyle = 'rgba(150,110,90,0.45)'; ctx.lineWidth = 0.022 * hu;
-      ctx.beginPath(); ctx.moveTo(fcx - 0.01 * hu, faceCy + 0.22 * hu); ctx.lineTo(fcx + 0.02 * hu, faceCy + 0.27 * hu); ctx.stroke();
-      // mouth per mood
-      ctx.strokeStyle = '#9a5b4a'; ctx.lineWidth = 0.03 * hu;
-      ctx.beginPath();
-      if (mood === 'sad') ctx.arc(fcx, faceCy + 0.42 * hu, 0.06 * hu, Math.PI * 1.15, Math.PI * 1.85);
-      else if (mood === 'wist') { ctx.moveTo(fcx - 0.05 * hu, faceCy + 0.36 * hu); ctx.lineTo(fcx + 0.05 * hu, faceCy + 0.36 * hu); }
-      else if (mood === 'smile') ctx.arc(fcx, faceCy + 0.33 * hu, 0.085 * hu, 0.1 * Math.PI, 0.9 * Math.PI);
-      else if (mood === 'hope') { ctx.stroke(); ctx.fillStyle = '#9a5b4a'; ctx.beginPath(); ctx.ellipse(fcx, faceCy + 0.36 * hu, 0.035 * hu, 0.045 * hu, 0, 0, TAU); ctx.fill(); }
-      else ctx.arc(fcx, faceCy + 0.34 * hu, 0.07 * hu, 0.12 * Math.PI, 0.88 * Math.PI);
-      if (mood !== 'hope') ctx.stroke();
-      // hair with side-swept fringe
-      const hairLight = ctx.createLinearGradient(cx - headRx, topY, cx + headRx, faceCy + 0.05 * hu);
-      hairLight.addColorStop(0, '#0d0e14');
-      hairLight.addColorStop(0.46, PAL.hair);
-      hairLight.addColorStop(0.76, '#252633');
-      hairLight.addColorStop(1, '#101118');
-      ctx.fillStyle = hairLight;
-      ctx.beginPath();
-      ctx.moveTo(cx - headRx - 0.02 * hu, faceCy + 0.05 * hu);
-      ctx.quadraticCurveTo(cx - headRx - 0.06 * hu, topY - 0.02 * hu, cx, topY - 0.06 * hu);
-      ctx.quadraticCurveTo(cx + headRx + 0.04 * hu, topY - 0.02 * hu, cx + headRx + 0.03 * hu, faceCy + 0.02 * hu);
-      ctx.quadraticCurveTo(cx + headRx - 0.02 * hu, faceCy - 0.06 * hu, cx + headRx - 0.06 * hu, faceCy - 0.04 * hu);
-      ctx.quadraticCurveTo(cx + 0.24 * hu, faceCy - 0.18 * hu, cx + 0.05 * hu, faceCy - 0.08 * hu);
-      ctx.quadraticCurveTo(cx - 0.14 * hu, faceCy - 0.02 * hu, cx - 0.04 * hu, faceCy - 0.16 * hu);
-      ctx.quadraticCurveTo(cx - 0.26 * hu, faceCy - 0.04 * hu, cx - 0.34 * hu, faceCy - 0.2 * hu);
-      ctx.quadraticCurveTo(cx - headRx - 0.04 * hu, faceCy - 0.12 * hu, cx - headRx - 0.02 * hu, faceCy + 0.05 * hu);
-      ctx.closePath();
-      ctx.fill();
-      ctx.save(); ctx.globalAlpha = 0.52; ctx.fillStyle = PAL.hairHi;
-      ctx.beginPath(); ctx.ellipse(cx + 0.13 * hu, topY + 0.17 * hu, 0.12 * hu, 0.045 * hu, -0.45, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(165,178,218,0.3)'; ctx.lineWidth = 0.024 * hu; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(cx + 0.02 * hu, topY + 0.28 * hu, 0.28 * hu, 1.06 * Math.PI, 1.62 * Math.PI); ctx.stroke();
-      ctx.strokeStyle = 'rgba(235,238,255,0.16)'; ctx.lineWidth = 0.015 * hu;
-      ctx.beginPath(); ctx.moveTo(cx + 0.22 * hu, topY + 0.17 * hu); ctx.quadraticCurveTo(cx + 0.32 * hu, topY + 0.28 * hu, cx + 0.34 * hu, faceCy - 0.16 * hu); ctx.stroke();
-      ctx.restore();
+      drawCelHead(ctx, cx, faceCy, hu, { ...characterStyle(), look });
     };
-
-    const idolGroundReflection = (cx, footY, hu, alpha = 0.16) => {
-      if (!WET_SCENES[A.sceneCur]) return;
-      const depth = Math.min(1.25 * hu, Math.max(0, A.layout.h - footY));
-      if (depth < hu * 0.16) return;
-      ctx.save();
-      ctx.beginPath(); ctx.rect(0, footY, A.layout.w, A.layout.h - footY); ctx.clip();
-      const fade = ctx.createLinearGradient(0, footY, 0, footY + depth);
-      fade.addColorStop(0, `rgba(43,48,66,${alpha})`);
-      fade.addColorStop(0.45, `rgba(29,34,51,${alpha * 0.55})`);
-      fade.addColorStop(1, 'rgba(16,20,35,0)');
-      ctx.fillStyle = fade;
-      ctx.beginPath();
-      ctx.moveTo(cx - 0.37 * hu, footY);
-      ctx.quadraticCurveTo(cx - 0.32 * hu, footY + depth * 0.55, cx - 0.18 * hu, footY + depth);
-      ctx.lineTo(cx + 0.18 * hu, footY + depth);
-      ctx.quadraticCurveTo(cx + 0.32 * hu, footY + depth * 0.55, cx + 0.37 * hu, footY);
-      ctx.closePath(); ctx.fill();
-      const scarfFade = ctx.createLinearGradient(0, footY, 0, footY + depth * 0.78);
-      scarfFade.addColorStop(0, `rgba(232,224,208,${alpha * 0.52})`);
-      scarfFade.addColorStop(1, 'rgba(232,224,208,0)');
-      ctx.fillStyle = scarfFade;
-      ctx.fillRect(cx + 0.015 * hu, footY, 0.09 * hu, depth * 0.78);
-      ctx.restore();
+    const idol = (cx, footY, p, options = {}) => {
+      drawCelCharacter(ctx, cx, footY, p, { ...characterStyle(), ...options });
     };
-
-    const idol = (cx, footY, p, {
-      walk = null, knock = 0, look = null, reflection = true,
-    } = {}) => {
-      const lookDir = look != null ? look : (walk != null ? 1 : 0);
-      const H = p * 11, hu = H / 3;
-      // gait: hips bob while the feet stay planted; idle gets a breathing sway.
-      const bob = walk != null ? Math.abs(Math.sin(walk)) * 0.05 * hu : Math.sin(A.t * 0.045) * 0.016 * hu;
-      const topY = footY - H - bob;
-      ctx.save();
-      if (walk != null) {
-        // slight forward lean into the stride
-        ctx.translate(cx, footY);
-        ctx.rotate(0.045);
-        ctx.translate(-cx, -footY);
-      }
-      const faceCy = topY + 0.54 * hu, chinY = topY + 1.0 * hu, shoulderY = topY + 1.12 * hu;
-      const waistY = topY + 1.62 * hu, hipY = topY + 1.95 * hu, coatHemY = topY + 2.15 * hu;
-      const shHalf = 0.5 * hu, waistHalf = 0.44 * hu, hemHalf = 0.54 * hu, legHalf = 0.15 * hu;
-      // shadow
-      if (reflection) idolGroundReflection(cx, footY, hu);
-      softShadow(cx, footY + 1, hemHalf * 1.45, 0.14 * hu);
-      // legs + shoes — feet stay narrow, under the body. Walking is a scissor
-      // stride along the direction of travel with a small lift on the swinging
-      // leg, so he steps instead of sliding sideways like a crab.
-      ctx.strokeStyle = PAL.pants; ctx.lineWidth = legHalf * 2; ctx.lineCap = 'round';
-      const stepA = walk != null ? Math.sin(walk) : 0;
-      const stepB = walk != null ? -Math.sin(walk) : 0;
-      const liftA = walk != null ? Math.max(0, Math.cos(walk)) * 0.07 * hu : 0;
-      const liftB = walk != null ? Math.max(0, -Math.cos(walk)) * 0.07 * hu : 0;
-      const fAx = cx - 0.1 * hu + stepA * 0.13 * hu, fAy = footY - 0.11 * hu - liftA;
-      const fBx = cx + 0.1 * hu + stepB * 0.13 * hu, fBy = footY - 0.11 * hu - liftB;
-      ctx.beginPath(); ctx.moveTo(cx - 0.08 * hu, hipY); ctx.lineTo(fAx, fAy); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx + 0.08 * hu, hipY); ctx.lineTo(fBx, fBy); ctx.stroke();
-      ctx.fillStyle = '#111118';
-      const toe = walk != null ? 0.05 * hu : 0; // shoes point where he is going
-      ctx.beginPath(); ctx.ellipse(fAx + toe, fAy + 0.06 * hu, 0.16 * hu, 0.085 * hu, 0, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(fBx + toe, fBy + 0.06 * hu, 0.16 * hu, 0.085 * hu, 0, 0, TAU); ctx.fill();
-      // coat
-      const cg = ctx.createLinearGradient(cx - shHalf, 0, cx + shHalf, 0);
-      cg.addColorStop(0, PAL.coatShade); cg.addColorStop(0.45, PAL.coat); cg.addColorStop(1, PAL.coatShade);
-      ctx.fillStyle = cg; ctx.beginPath();
-      ctx.moveTo(cx - shHalf, shoulderY);
-      ctx.quadraticCurveTo(cx - waistHalf * 0.95, waistY, cx - hemHalf, coatHemY);
-      ctx.quadraticCurveTo(cx, coatHemY + 0.16 * hu, cx + hemHalf, coatHemY);
-      ctx.quadraticCurveTo(cx + waistHalf * 0.95, waistY, cx + shHalf, shoulderY);
-      ctx.quadraticCurveTo(cx, shoulderY - 0.3 * hu, cx - shHalf, shoulderY);
-      ctx.closePath(); ctx.fill();
-      ctx.fillStyle = PAL.inner; ctx.beginPath();
-      ctx.moveTo(cx - 0.13 * hu, shoulderY + 0.05 * hu); ctx.lineTo(cx + 0.13 * hu, shoulderY + 0.05 * hu);
-      ctx.lineTo(cx + 0.1 * hu, coatHemY - 0.08 * hu); ctx.lineTo(cx - 0.1 * hu, coatHemY - 0.08 * hu); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = PAL.coatShade; ctx.fillRect(cx - waistHalf * 0.9, waistY - 0.05 * hu, waistHalf * 1.8, 0.11 * hu);
-      // restrained tailoring details stay visible without changing the coat's
-      // iconic silhouette.
-      ctx.strokeStyle = 'rgba(139,149,178,0.25)'; ctx.lineWidth = 0.018 * hu; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(cx - 0.12 * hu, shoulderY + 0.08 * hu); ctx.lineTo(cx - 0.03 * hu, waistY - 0.1 * hu); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx + 0.12 * hu, shoulderY + 0.08 * hu); ctx.lineTo(cx + 0.03 * hu, waistY - 0.1 * hu); ctx.stroke();
-      ctx.strokeStyle = 'rgba(9,11,18,0.52)';
-      ctx.beginPath(); ctx.moveTo(cx - 0.38 * hu, waistY + 0.18 * hu); ctx.lineTo(cx - 0.18 * hu, waistY + 0.12 * hu); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx + 0.18 * hu, waistY + 0.12 * hu); ctx.lineTo(cx + 0.38 * hu, waistY + 0.18 * hu); ctx.stroke();
-      ctx.fillStyle = 'rgba(190,198,218,0.38)';
-      ctx.beginPath(); ctx.arc(cx + 0.16 * hu, waistY - 0.2 * hu, 0.022 * hu, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.arc(cx + 0.16 * hu, waistY + 0.05 * hu, 0.022 * hu, 0, TAU); ctx.fill();
-      // arms (left always in pocket; right knocks when knock>0)
-      ctx.strokeStyle = PAL.coat; ctx.lineWidth = 0.26 * hu; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(cx - shHalf * 0.85, shoulderY + 0.12 * hu); ctx.quadraticCurveTo(cx - hemHalf * 0.95, waistY, cx - waistHalf * 0.6, hipY - 0.05 * hu); ctx.stroke();
-      if (knock > 0.04) {
-        const hX = cx + (0.62 + 0.5 * knock) * hu, hY = shoulderY - (0.05 + 0.28 * knock) * hu;
-        ctx.beginPath(); ctx.moveTo(cx + shHalf * 0.8, shoulderY + 0.12 * hu); ctx.quadraticCurveTo(cx + 0.66 * hu, shoulderY - 0.05 * hu, hX, hY); ctx.stroke();
-        ctx.fillStyle = PAL.skin; ctx.beginPath(); ctx.arc(hX, hY, 0.085 * hu, 0, TAU); ctx.fill();
-      } else {
-        ctx.beginPath(); ctx.moveTo(cx + shHalf * 0.85, shoulderY + 0.12 * hu); ctx.quadraticCurveTo(cx + hemHalf * 0.95, waistY, cx + waistHalf * 0.6, hipY - 0.05 * hu); ctx.stroke();
-      }
-      // scarf
-      const scarfLight = ctx.createLinearGradient(cx - 0.34 * hu, 0, cx + 0.34 * hu, 0);
-      scarfLight.addColorStop(0, '#c9c1b3'); scarfLight.addColorStop(0.46, '#f4eddf'); scarfLight.addColorStop(1, '#d5cdbf');
-      ctx.fillStyle = scarfLight; ctx.beginPath();
-      ctx.moveTo(cx - 0.34 * hu, chinY - 0.05 * hu); ctx.lineTo(cx + 0.34 * hu, chinY - 0.05 * hu);
-      ctx.lineTo(cx + 0.22 * hu, shoulderY + 0.2 * hu); ctx.lineTo(cx - 0.22 * hu, shoulderY + 0.2 * hu); ctx.closePath(); ctx.fill();
-      ctx.fillRect(cx + 0.02 * hu, shoulderY + 0.05 * hu, 0.16 * hu, 0.5 * hu);
-      ctx.strokeStyle = 'rgba(136,124,112,0.26)'; ctx.lineWidth = 0.014 * hu;
-      ctx.beginPath(); ctx.moveTo(cx + 0.07 * hu, shoulderY + 0.12 * hu); ctx.lineTo(cx + 0.07 * hu, shoulderY + 0.5 * hu); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx + 0.13 * hu, shoulderY + 0.12 * hu); ctx.lineTo(cx + 0.13 * hu, shoulderY + 0.5 * hu); ctx.stroke();
-      // neck + head
-      ctx.fillStyle = PAL.skin; ctx.fillRect(cx - 0.12 * hu, chinY - 0.12 * hu, 0.24 * hu, 0.22 * hu);
-      idolHead(cx, faceCy, hu, lookDir);
-      // cool rim light on the right contour
-      ctx.strokeStyle = 'rgba(150,180,230,0.5)'; ctx.lineWidth = 0.045 * hu; ctx.beginPath();
-      ctx.moveTo(cx + shHalf * 0.96, shoulderY);
-      ctx.quadraticCurveTo(cx + hemHalf * 0.98, waistY, cx + hemHalf * 0.94, coatHemY);
-      ctx.stroke();
-      if (WET_SCENES[A.sceneCur]) {
-        ctx.strokeStyle = 'rgba(224,234,255,0.25)'; ctx.lineWidth = 0.022 * hu;
-        ctx.beginPath(); ctx.arc(cx, shoulderY + 0.01 * hu, shHalf * 0.72, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
-      }
-      ctx.restore();
-    };
-
-    const idolSit = (cx, hipY, p, { dangle = false, noLegs = false } = {}) => {
-      const hu = p * (11 / 3);
-      const shoulderY = hipY - 1.05 * hu;
-      const faceCy = shoulderY - 0.62 * hu, chinY = faceCy + 0.46 * hu;
-      const shHalf = 0.5 * hu, hipHalf = 0.52 * hu, legHalf = 0.15 * hu;
-      if (!noLegs) {
-        softShadow(cx, hipY + (dangle ? 1.5 * hu : 0.62 * hu), 0.65 * hu, 0.13 * hu, 0.3);
-        ctx.strokeStyle = PAL.pants; ctx.lineWidth = legHalf * 2; ctx.lineCap = 'round';
-        if (dangle) {
-          ctx.beginPath(); ctx.moveTo(cx - 0.2 * hu, hipY); ctx.lineTo(cx - 0.22 * hu, hipY + 1.35 * hu); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(cx + 0.2 * hu, hipY); ctx.lineTo(cx + 0.22 * hu, hipY + 1.35 * hu); ctx.stroke();
-          ctx.fillStyle = '#111118';
-          ctx.beginPath(); ctx.ellipse(cx - 0.22 * hu, hipY + 1.42 * hu, 0.16 * hu, 0.09 * hu, 0, 0, TAU); ctx.fill();
-          ctx.beginPath(); ctx.ellipse(cx + 0.22 * hu, hipY + 1.42 * hu, 0.16 * hu, 0.09 * hu, 0, 0, TAU); ctx.fill();
-        } else {
-          // knees bent gently forward, feet close together — no wide splay
-          ctx.beginPath(); ctx.moveTo(cx - 0.13 * hu, hipY - 0.02 * hu); ctx.quadraticCurveTo(cx - 0.3 * hu, hipY + 0.3 * hu, cx - 0.2 * hu, hipY + 0.58 * hu); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(cx + 0.13 * hu, hipY - 0.02 * hu); ctx.quadraticCurveTo(cx + 0.3 * hu, hipY + 0.3 * hu, cx + 0.2 * hu, hipY + 0.58 * hu); ctx.stroke();
-          ctx.fillStyle = '#111118';
-          ctx.beginPath(); ctx.ellipse(cx - 0.21 * hu, hipY + 0.61 * hu, 0.15 * hu, 0.08 * hu, 0, 0, TAU); ctx.fill();
-          ctx.beginPath(); ctx.ellipse(cx + 0.21 * hu, hipY + 0.61 * hu, 0.15 * hu, 0.08 * hu, 0, 0, TAU); ctx.fill();
-        }
-      }
-      // seated torso
-      const cg = ctx.createLinearGradient(cx - shHalf, 0, cx + shHalf, 0);
-      cg.addColorStop(0, PAL.coatShade); cg.addColorStop(0.45, PAL.coat); cg.addColorStop(1, PAL.coatShade);
-      ctx.fillStyle = cg; ctx.beginPath();
-      ctx.moveTo(cx - shHalf, shoulderY);
-      ctx.quadraticCurveTo(cx - hipHalf, (shoulderY + hipY) / 2, cx - hipHalf, hipY + 0.08 * hu);
-      ctx.quadraticCurveTo(cx, hipY + 0.28 * hu, cx + hipHalf, hipY + 0.08 * hu);
-      ctx.quadraticCurveTo(cx + hipHalf, (shoulderY + hipY) / 2, cx + shHalf, shoulderY);
-      ctx.quadraticCurveTo(cx, shoulderY - 0.3 * hu, cx - shHalf, shoulderY);
-      ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(139,149,178,0.23)'; ctx.lineWidth = 0.018 * hu; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(cx - 0.12 * hu, shoulderY + 0.08 * hu); ctx.lineTo(cx - 0.04 * hu, hipY - 0.18 * hu); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx + 0.12 * hu, shoulderY + 0.08 * hu); ctx.lineTo(cx + 0.04 * hu, hipY - 0.18 * hu); ctx.stroke();
-      // arms resting in lap
-      ctx.strokeStyle = PAL.coat; ctx.lineWidth = 0.24 * hu; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(cx - shHalf * 0.8, shoulderY + 0.15 * hu); ctx.quadraticCurveTo(cx - hipHalf * 0.95, hipY - 0.25 * hu, cx - 0.08 * hu, hipY - 0.05 * hu); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx + shHalf * 0.8, shoulderY + 0.15 * hu); ctx.quadraticCurveTo(cx + hipHalf * 0.95, hipY - 0.25 * hu, cx + 0.08 * hu, hipY - 0.05 * hu); ctx.stroke();
-      // scarf
-      const scarfLight = ctx.createLinearGradient(cx - 0.34 * hu, 0, cx + 0.34 * hu, 0);
-      scarfLight.addColorStop(0, '#c9c1b3'); scarfLight.addColorStop(0.46, '#f4eddf'); scarfLight.addColorStop(1, '#d5cdbf');
-      ctx.fillStyle = scarfLight; ctx.beginPath();
-      ctx.moveTo(cx - 0.34 * hu, chinY - 0.05 * hu); ctx.lineTo(cx + 0.34 * hu, chinY - 0.05 * hu);
-      ctx.lineTo(cx + 0.22 * hu, shoulderY + 0.2 * hu); ctx.lineTo(cx - 0.22 * hu, shoulderY + 0.2 * hu); ctx.closePath(); ctx.fill();
-      ctx.fillRect(cx + 0.02 * hu, shoulderY + 0.05 * hu, 0.16 * hu, 0.42 * hu);
-      ctx.strokeStyle = 'rgba(136,124,112,0.24)'; ctx.lineWidth = 0.014 * hu;
-      ctx.beginPath(); ctx.moveTo(cx + 0.07 * hu, shoulderY + 0.12 * hu); ctx.lineTo(cx + 0.07 * hu, shoulderY + 0.42 * hu); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx + 0.13 * hu, shoulderY + 0.12 * hu); ctx.lineTo(cx + 0.13 * hu, shoulderY + 0.42 * hu); ctx.stroke();
-      // neck + head (with a soft breathing bob)
-      ctx.fillStyle = PAL.skin; ctx.fillRect(cx - 0.12 * hu, chinY - 0.12 * hu, 0.24 * hu, 0.22 * hu);
-      idolHead(cx, faceCy + Math.sin(A.t * 0.05) * 0.02 * hu, hu);
-      ctx.strokeStyle = 'rgba(150,180,230,0.38)'; ctx.lineWidth = 0.04 * hu;
-      ctx.beginPath(); ctx.moveTo(cx + shHalf * 0.94, shoulderY); ctx.quadraticCurveTo(cx + hipHalf * 0.98, (shoulderY + hipY) / 2, cx + hipHalf * 0.88, hipY); ctx.stroke();
+    const idolSit = (cx, hipY, p, options = {}) => {
+      drawCelCharacter(ctx, cx, hipY, p, { ...characterStyle(), seated: true, ...options });
     };
 
     const stars = (alpha) => {
@@ -2434,14 +2155,21 @@ export default function ComeOverVisuals({
       }
     };
 
-    const draw = () => {
+    let lastFrame = null;
+    const draw = (timestamp) => {
+      if (document.hidden || (lastFrame !== null && timestamp - lastFrame < 1000 / 60 - .8)) {
+        if (document.hidden) lastFrame = null;
+        rafRef.current = requestAnimationFrame(draw);
+        return;
+      }
+      lastFrame = timestamp;
       const L = A.layout;
       if (!L) return;
-      A.t += 1;
-      const playing = playingRef.current;
       const reduced = reducedRef.current;
+      const playing = playingRef.current && !reduced;
+      if (playing) A.t += 1;
 
-      if (A.pendingEvent) triggerVisualEvent(A.pendingEvent);
+      if (A.pendingEvent && A.sceneCur === sceneRef.current) triggerVisualEvent(A.pendingEvent);
 
       // decays + eased targets (clamped, never NaN)
       A.beat *= 0.9;
@@ -2502,7 +2230,8 @@ export default function ComeOverVisuals({
       }
       if (A.drift > 0.01) tx += Math.sin(A.t * 0.03) * A.drift * L.w * 0.02;
       ctx.translate(tx, ty);
-      (SCENES[A.sceneCur] || sceneStreet)(playing);
+      const isPainted = painted.draw(ctx, A, A.sceneCur, playing, reduced, idol);
+      if (!isPainted) (SCENES[A.sceneCur] || sceneStreet)(playing);
 
       // ghost-trail echoes for the walking scenes
       if (A.ghosts.length && WALK_SCENES[A.sceneCur]) {
@@ -2563,7 +2292,7 @@ export default function ComeOverVisuals({
         ctx.fillRect(0, 0, L.w, L.h);
       }
 
-      drawCinematicFinish(A.sceneCur);
+      if (!isPainted) drawCinematicFinish(A.sceneCur);
 
       // cached edge vignette — cinematic depth at zero per-frame gradient cost
       if (!A.vig || A.vig.w !== L.w || A.vig.h !== L.h) {
@@ -2579,6 +2308,10 @@ export default function ComeOverVisuals({
       ctx.fillRect(0, 0, L.w, L.h);
 
       drawTransitionOverlay();
+      // Expose the rendered scene, not the requested scene halfway through a cut.
+      if (canvas.dataset.scene !== A.sceneCur) canvas.dataset.scene = A.sceneCur;
+      const cutState = A.sceneCur === sceneRef.current && A.veil <= 0.01 ? 'settled' : 'changing';
+      if (canvas.dataset.transition !== cutState) canvas.dataset.transition = cutState;
       rafRef.current = requestAnimationFrame(draw);
     };
 
@@ -2593,15 +2326,20 @@ export default function ComeOverVisuals({
       canvas.style.width = `${cw}px`;
       canvas.style.height = `${chh}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       setup(cw, chh);
     };
 
     onResize();
     window.addEventListener('resize', onResize);
+    const observer = new ResizeObserver(onResize);
+    observer.observe(canvas.parentElement);
     rafRef.current = requestAnimationFrame(draw);
     return () => {
       window.removeEventListener('resize', onResize);
+      observer.disconnect();
+      painted.dispose();
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   }, [A]);
