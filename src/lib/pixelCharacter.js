@@ -1,95 +1,102 @@
-// Code-authored pixel character. No raster assets or image requests.
-const INK = '#141b30';
+// One shared, code-authored sprite for every lyric scene and pose.
+// 40 pixels tall: 14 head, 14 torso, 12 legs. Neck exposure is one pixel.
+const P = {
+  ink:'#151e2b', hair:'#192435', hairMid:'#304057', hairLight:'#4f647d',
+  skin:'#e8b797', skinLight:'#f5cfaa', skinShade:'#b77e6c',
+  coat:'#354357', coatDark:'#253244', coatLight:'#53667c', seam:'#718091',
+  shirt:'#202936', pants:'#243044', pantsLight:'#46586e', sole:'#596779',
+};
 const HEAD = [
-  '.....hhhhhhh.....',
-  '...hhhhhhhhhhh...',
-  '..hhhmmmmmmhhhh..',
-  '.hhhmmllllmmhhhh.',
-  '.hhmmllllmmmmhhh.',
-  'hhhmmmmmhhmmmhhhh',
-  'hhhmmhhhhhmmhhhhh',
-  'hhhhhhsshhhsshhhh',
-  '.hhhssssshsssshh.',
-  '.hhssssssssssshh.',
-  '.hsssssssssssssh.',
-  '..sssssssssssss..',
-  '..sdssssssssssd..',
-  '...sdsssssssds...',
-  '....sddddddds....',
-  '.....sssssss.....',
-  '.......sss.......',
+  '.....hhhhhh....',
+  '...hhhhhhhhh...',
+  '..hhmmmmmmhhh..',
+  '.hhmmllllmmhhh.',
+  '.hmmmmmhhmmmhh.',
+  'hhmmmhhhshmmhhh',
+  'hhhmmhhssshmhhh',
+  '.hhhhsssssshhh.',
+  '.hhssssssssshh.',
+  '..dsssssLsssd..',
+  '..dsssssssssd..',
+  '...dsssssssd...',
+  '....dsssssd....',
+  '.....ddddd.....',
 ];
-const COLORS = { h: INK, m: '#34415d', l: '#536580', s: '#f3cda8', d: '#cc967d' };
-
-function rect(c,x,y,w,h,color) {
+const COLORS={h:P.hair,m:P.hairMid,l:P.hairLight,s:P.skin,d:P.skinShade,L:P.skinLight};
+function rect(c,x,y,w,h,color){
+  if(w<=0||h<=0)return;
   c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));
 }
-function face(c,x,y,s,{time=0,look=0,mood='wist',warm=0}={}) {
-  HEAD.forEach((row,ry)=>[...row].forEach((v,rx)=>{if(COLORS[v])rect(c,x+rx*s,y+ry*s,s,s,COLORS[v]);}));
-  const shift=look>.3?1:look<-.3?-1:0;
-  const blink=time%241>232;
-  for(const ex of [5+shift,11+shift]) {
-    if(blink||mood==='smile'){
-      rect(c,x+(ex-1)*s,y+10*s,3*s,s,INK);
-      if(mood==='smile'&&!blink)rect(c,x+ex*s,y+9*s,s,s,INK);
-    } else {
-      rect(c,x+ex*s,y+9*s,2*s,3*s,'#31354a');
-      rect(c,x+ex*s,y+9*s,s,s,'#fff2cf');
-      rect(c,x+(ex+1)*s,y+11*s,s,s,'#717186');
-      if(mood==='sad')rect(c,x+(ex-1)*s,y+8*s,3*s,s,'#d5a38b');
-    }
+function face(c,x,y,s,{time=0,look=0,mood='wist',warm=0}={}){
+  for(let ry=0;ry<HEAD.length;ry++)for(let rx=0;rx<HEAD[ry].length;rx++){
+    const col=COLORS[HEAD[ry][rx]];if(col)rect(c,x+rx*s,y+ry*s,s,s,col);
   }
-  rect(c,x+(8+shift)*s,y+13*s,2*s,s,'#af726e');
-  if(mood==='smile')rect(c,x+(9+shift)*s,y+14*s,s,s,'#af726e');
-  if(warm>.45){rect(c,x+15*s,y+6*s,s,3*s,'#caad92');rect(c,x+14*s,y+3*s,s,2*s,'#bdac99');}
-}
-
-export function drawPixelHead(c,cx,cy,hu,options={}) {
-  // Custom scene poses still use the same seventeen-pixel face.
-  const s=hu/17;face(c,Math.round(cx-8.5*s),Math.round(cy-8*s),s,options);
-}
-
-export function drawPixelCharacter(c,cx,footY,p,options={}) {
-  const {time=0,walk=null,knock=0,look=0,mood='wist',warm=.2,seated=false,dangle=false,noLegs=false}=options;
-  const s=Math.max(1,Math.round(p/3));
-  const stride=walk===null?0:Math.sin(walk);
-  const bob=walk===null?0:Math.abs(stride)>.72?1:0;
-  const x=Math.round(cx-12*s),y=Math.round(footY-(seated?28:41)*s-bob*s);
+  const shift=look>.3?1:look<-.3?-1:0,blink=time%241>233;
   const R=(rx,ry,w,h,col)=>rect(c,x+rx*s,y+ry*s,w*s,h*s,col);
-  if(!seated){
-    c.save();c.globalAlpha*=.35;rect(c,cx-11*s,footY,22*s,2*s,INK);c.restore();
+  for(const ex of [4+shift,9+shift]){
+    R(ex,8,2,1,P.hairMid);
+    if(blink||mood==='smile'){R(ex,9,2,1,P.ink);}
+    else{R(ex+1,9,1,2,P.ink);R(ex,9,1,1,'#f9dfbc');}
+    if(mood==='sad')R(ex,7,2,1,P.skinShade);
   }
+  R(7+shift,11,2,1,mood==='smile'?'#975f57':'#ab7064');
+  if(warm>.45){R(13,7,1,3,'#d6b292');R(12,3,1,2,'#87918f');}
+}
+export function drawPixelHead(c,cx,cy,hu,options={}){
+  const s=hu/15;face(c,Math.round(cx-7.5*s),Math.round(cy-7*s),s,options);
+}
+export function drawPixelCharacter(c,cx,footY,p,options={}){
+  const {time=0,walk=null,knock=0,look=0,mood='wist',warm=.2,seated=false,dangle=false,noLegs=false}=options;
+  const s=Math.max(1,Math.round(p/3)),moving=walk!==null&&!seated;
+  const stride=moving?Math.sin(walk):0,bob=moving&&Math.abs(stride)>.8?1:0;
+  // For seated poses footY is the hip anchor used by the existing scene layouts.
+  const x=Math.round(cx-12*s),y=Math.round(footY-(seated?27:40)*s-bob*s);
+  const R=(rx,ry,w,h,col)=>rect(c,x+rx*s,y+ry*s,w*s,h*s,col);
+  if(!seated){c.save();c.globalAlpha*=.28;rect(c,cx-8*s,footY,17*s,s,P.ink);c.restore();}
   if(!noLegs){
-    const floor=seated?(dangle?43:34):40;
-    for(const side of [-1,1]){
-      const step=seated?0:Math.round(side*stride*2);
-      const lift=walk!==null&&side*Math.cos(walk)>.5?1:0;
-      const lx=side<0?7:13;
-      R(lx,28,4,5,'#263047');R(lx+step,32,4,floor-32-lift,'#27324c');
-      R(lx+step,33,1,Math.max(1,floor-34-lift),'#53617b');
-      R(lx+step,floor-lift,6,2,INK);R(lx+step,floor+1-lift,6,1,'#68718a');
+    if(seated){
+      // Thighs extend across the seat before the knees turn down.
+      const knee=look<0?4:15,shin=dangle?10:6;
+      R(7,25,11,4,P.ink);R(8,26,9,2,P.pantsLight);
+      R(knee,28,4,shin,P.pants);R(knee+5,28,4,shin-1,P.pants);
+      R(knee,28,1,shin,P.pantsLight);R(knee+5,29,1,shin-2,P.pantsLight);
+      R(knee-1,28+shin,6,2,P.ink);R(knee+4,27+shin,6,2,P.ink);
+      R(knee-1,29+shin,6,1,P.sole);R(knee+4,28+shin,6,1,P.sole);
+    }else{
+      for(const side of [-1,1]){
+        const lx=side<0?7:13,step=Math.round(side*stride*2),lift=moving&&side*Math.cos(walk)>.55?1:0;
+        R(lx,26,4,7,P.pants);R(lx+step,32,4,6-lift,P.pants);
+        R(lx+step+(side<0?1:2),33,1,4-lift,P.pantsLight);
+        R(lx+step,38-lift,6,2,P.ink);R(lx+step,39-lift,6,1,P.sole);
+      }
     }
   }
-  // Coat silhouette, lapels, cuff, pocket and two single-pixel buttons.
-  R(5,17,14,3,INK);R(4,20,16,11,INK);R(3,28,18,3,INK);
-  R(6,19,12,11,'#3c4b68');R(5,22,3,8,'#2a3853');R(16,20,3,10,'#53617c');
-  R(11,19,3,12,'#202d48');R(8,20,2,3,'#69758a');R(9,23,1,2,'#69758a');
-  R(14,20,2,3,'#7c8290');R(14,25,1,1,'#c3b9a4');R(14,28,1,1,'#c3b9a4');
-  R(6,27,3,1,'#19263e');R(4,21,3,7,'#303e59');R(5,27,3,2,'#3c4b68');
+  // Shoulder line meets the jaw. Taper the chest into the waist, then flare the hem.
+  R(6,14,12,2,P.ink);R(5,16,14,5,P.ink);R(6,21,12,5,P.ink);
+  R(5,26,14,seated?2:3,P.ink);
+  R(7,16,10,10,P.coat);R(6,17,3,8,P.coatDark);R(16,17,2,9,P.coatLight);
+  R(7,26,5,2,P.coat);R(13,26,4,2,P.coatLight);
+  R(10,15,5,7,P.shirt);R(11,14,3,1,P.skinShade);
+  // Short lapels, center fastening and two subdued buttons.
+  R(7,15,3,2,P.coatLight);R(8,17,2,2,P.seam);R(9,19,1,2,P.coatLight);
+  R(15,15,2,3,P.seam);R(14,18,2,2,P.coatLight);R(13,20,1,8,P.coatDark);
+  R(14,23,1,1,'#999789');R(14,26,1,1,'#999789');
+  R(7,24,3,1,P.ink);R(16,24,2,1,P.seam);
+  // Hands finish around the hip; the arms counter-swing with the walking legs.
+  const swing=moving?Math.round(stride):0;
+  R(4,16,3,7,P.coatDark);R(4+swing,22,3,3,P.coat);R(5+swing,25,2,2,P.skinShade);
   if(knock>.06){
-    // The arm lifts, holds at the door, and makes a small final wrist contact.
-    const reach=Math.round(knock*5),hy=19-Math.round(knock*3);
-    R(18,20,3,4,'#53617c');R(20,hy+2,3,3,'#53617c');R(21,hy,reach+1,3,'#64708a');
-    R(22+reach,hy,2,3,'#f3cda8');R(23+reach,hy,1,1,'#fff0c5');
-  }else if(seated){R(16,24,3,4,'#53617c');R(12,27,5,2,'#e3b995');}
-  else{R(18,21,2,8,'#53617c');R(17,28,2,2,'#303e59');}
-  // Open charcoal collar and a dark knit shirt; the neck remains visible.
-  R(9,15,6,4,'#c8947a');R(10,16,4,2,'#efc3a0');
-  R(8,18,8,5,'#202c3e');R(10,18,4,1,'#637082');
-  R(6,17,3,3,'#697385');R(7,20,2,2,'#515e73');
-  R(16,17,3,3,'#738093');R(15,20,2,2,'#55657b');
-  R(10,24,1,6,'#48566c');R(16,27,2,1,'#88909c');
-  face(c,x+4.5*s,y+1.5*s,s*.85,{time,look,mood,warm});
-  if(warm>.45)R(19,23,1,6,'#d5b892');
+    const reach=Math.round(knock*5),hy=18-Math.round(knock*3);
+    R(18,16,3,6,P.ink);R(18,17,2,4,P.coatLight);
+    R(19,hy+3,4,3,P.coat);R(21,hy+1,3+reach,3,P.coatLight);
+    R(23+reach,hy,2,3,P.skin);R(23+reach,hy,1,1,P.skinLight);
+  }else if(seated){
+    R(18,17,3,6,P.coatLight);R(16,23,4,3,P.coat);R(13,25,5,2,P.skin);
+  }else{
+    R(18,16,3,7,P.ink);R(18,17,2,6,P.coatLight);
+    R(18-swing,22,3,3,P.coat);R(18-swing,25,2,2,P.skin);
+  }
+  // Full-sized integer sprite: no fractional shrinking that stretches the neck.
+  face(c,x+5*s,y,s,{time,look,mood,warm});
+  if(warm>.45){R(20,18,1,4,'#a49f91');R(17,27,1,1,'#9a9d96');}
 }
-
