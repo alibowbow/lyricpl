@@ -1,17 +1,26 @@
 # Come Over · Lyric Player
 
-A beat-driven multilingual karaoke player for **BTS — "Come Over"**, inspired by
-a pixel-art ("도트 그래픽") lyric-visualizer concept.
+A beat-driven multilingual karaoke player for **BTS — "Come Over"**, paired
+with a handcrafted, lyric-directed 2D canvas visualizer.
 
 The visualizer matches the mood of the song — *an empty night, a door,
-"knockin' on your door"*: a lone hooded wanderer walks through the rain to a
-softly glowing door and knocks once per lyric beat.
+"knockin' on your door"*: a chibi wanderer crosses rain-soaked streets, follows
+the light of a softly glowing door, and reacts to the song's emotional cues.
 
 ## Features
 
-- **Pixel-art rainy-night visualizer** rendered on `<canvas>` — twinkling stars,
-  a moon, falling rain with splashes, a glowing house/door, and a wanderer who
-  knocks in time with the lyrics.
+- **Hand-drawn 2D canvas visualizer** — 31 illustrated environments share a
+  cinematic rainy-night palette, layered rain and reflections, atmospheric
+  depth, expressive character animation, and polished scene transitions.
+- **Procedural pixel dioramas** — eight principal scenes with dimensional roofs,
+  building side walls, perspective stonework, warm window light, cast shadows and
+  wet reflections. Sharp pixel sprites and soft display-resolution lighting use
+  separate Canvas layers. All 31 lyric scenes remain supported; no image assets.
+- **Lyric-directed storytelling** — 46 storyboard entries drive locations,
+  mood, knocks, heartbeats, phone and door light, storm pulses, memories,
+  rowing, and the final dawn reveal.
+- **Mobile-aware rendering** — capped particles, efficient cached effects,
+  high-DPI canvas support, and reduced-motion handling.
 - **Tri-lingual karaoke display** — each line shows the original (Korean/English
   as sung), a token-aligned romanization, and an English translation, with
   word-by-word highlighting.
@@ -35,14 +44,15 @@ npm run preview  # preview the production build
 src/
   App.jsx                     # layout, karaoke beat engine, controls
   components/
-    ComeOverVisuals.jsx       # canvas pixel-art rainy-night visualizer
+    ComeOverVisuals.jsx       # procedural 2D canvas scenes and animation
   data/
-    lyrics.js                 # full lyrics: original + romanization + translation
+    lyrics.js                 # original + romanization + translations
+    storyboard.js             # scene, cue, transition and timing direction
   main.jsx
   index.css
 ```
 
 ## Stack
 
-React + Vite + Tailwind CSS, with `framer-motion` for the highlight animation
-and `lucide-react` for the control icons.
+React + Vite + Tailwind CSS and the native Canvas 2D API, with `framer-motion`
+for lyric highlighting and `lucide-react` for the control icons.
