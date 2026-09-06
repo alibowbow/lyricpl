@@ -18,7 +18,7 @@ const HEAD = [
   '.hhssssssssshh.',
   '..dsssssssssd..',
   '..dsssssssssd..',
-  '..dssssLssssd..',
+  '..dsssssssssd..',
   '...dsssssssd...',
   '....dsssssd....',
   '.....ddddd.....',
@@ -34,7 +34,7 @@ const FEMALE_HEAD = [
   '.hmsssssssssmh.',
   '.hdsssssssssdh.',
   '.hdsssssssssdh.',
-  '.hdssssLssssdh.',
+  '.hdsssssssssdh.',
   '.hhdsssssssdhh.',
   '.hhhdsssssdhhh.',
   '..hhhdddddhhh..',
@@ -62,7 +62,8 @@ function face(c,x,y,s,{time=0,look=0,mood='wist',warm=0,female=false}={}){
   };
   const blink=((time+(female?73:0))%241+241)%241>233;
   // A single vertical stroke per eye avoids the old L-shaped eyelid/pupil cluster.
-  // The complete eye moves as one shape inside the skin mask.
+  // Eyes, nose, cheeks and mouth share a single face axis at x = 8 + turn.
+  // Keep the lip two pixels wide so its center matches the half-pixel eye midpoint.
   const turn=look<-.3?-1:look>.3?1:0;
   for(const ex of [5+turn,10+turn]){
     if(blink){feature(ex,9,1,1,'#634c4c');continue;}
@@ -70,9 +71,10 @@ function face(c,x,y,s,{time=0,look=0,mood='wist',warm=0,female=false}={}){
   }
   // Subdued cheek and lip colors keep tiny faces readable, without white eye blocks.
   if(female||mood==='smile'){
-    feature(3,10,1,1,'#d79a89');feature(11,10,1,1,'#d79a89');
+    feature(4+turn,10,1,1,'#d79a89');feature(11+turn,10,1,1,'#d79a89');
   }
-  feature(7,11,mood==='smile'?2:1,1,mood==='smile'?'#a76c63':'#b48172');
+  feature(8+turn,10,1,1,palette.skinLight);
+  feature(7+turn,11,2,1,mood==='smile'?'#a76c63':'#b48172');
   if(warm>.45){R(12,3,1,2,female?'#a17a6e':'#687c89');}
 }
 export function drawPixelHead(c,cx,cy,hu,options={}){

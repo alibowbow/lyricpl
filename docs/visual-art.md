@@ -20,6 +20,15 @@ and a stocked bookshelf; material changes distinguish the interior from the stre
 `surfaceMaterials.js` supplies deterministic chipped stone courses, bevel shading,
 wood grain, plaster texture and projected occluder shadows. These are authored
 Canvas primitives; they do not require normal maps or a shader pipeline.
+Receding stone faces now include chipped bevels, lower occlusion and small surface
+inclusions in their own perspective. Slate courses have varied chipped lips,
+occasional fractures, gutters and exposed rafter ends. Recessed windows include
+lit bevels, glass streaks and sill shadows. Four-pane window light is projected
+onto the terrace and street; the room receives a cool projection clipped to its
+floor and rug. These effects are baked into the existing backdrop cache.
+The room adds gathered curtain folds, a ceiling cornice, book-spine details,
+an open book and a cup on the desk. Door panels, grain, hinges and the brass
+handle are clipped to the animated door leaf, including its fully open state.
 
 Static masonry, distant skylines, stone courses and light bounce are cached in a
 canvas with twice the geometry-buffer width and height. Only actors, door motion, rain and reflections are redrawn.
@@ -46,6 +55,9 @@ the actual sprite scale so her hair cannot obscure the lead's face.
 Facial features are masked to skin pixels. Each open eye is a single vertical
 1-by-2 stroke, including at left/right gaze. There is no horizontal upper lid
 that could form an L shape. Blinking closes each eye to one pixel.
+Eyes, nose, cheeks and lips move on a shared horizontal face axis. The two-pixel
+lip stays exactly centered under the eye pair in every gaze and expression,
+including during blinks; the nose highlight is no longer fixed in the head map.
 Regression tests cover gaze, expressions and blinking for both characters.
 
 Cached backdrops are composited directly to the display canvas, preserving fine

@@ -31,4 +31,17 @@ for(const female of [false,true]){
     assert.equal([...closed.values()].filter(v=>v==='#634c4c').length,2);
     assert.equal(closed.get('7,11'),open.get('7,11'));
   });
+  test(`${female?'companion':'lead'} mouth stays centered beneath both eyes at every gaze`,()=>{
+    for(const look of [-1,-.31,-.3,0,.3,.31,1])for(const mood of ['wist','sad','smile']){
+      const frame=raster({female,look,mood});
+      const points=color=>[...frame].filter(([,v])=>v===color).map(([key])=>key.split(',').map(Number));
+      const eyes=points(female?'#49373b':'#333039'),mouth=points(mood==='smile'?'#a76c63':'#b48172');
+      const center=pixels=>pixels.reduce((sum,[x])=>sum+x+.5,0)/pixels.length;
+      assert.equal(mouth.length,2,`${look}/${mood}: full lip`);
+      assert.equal(center(mouth),center(eyes),`${look}/${mood}: face axis`);
+      assert(mouth.every(([,y])=>y===11),'lip stays below the nose');
+      const closed=raster({female,look,mood,time:female?165:235});
+      for(const [x,y] of mouth)assert.equal(closed.get(`${x},${y}`),frame.get(`${x},${y}`));
+    }
+  });
 }

@@ -2,6 +2,28 @@
 export const noise=n=>{const v=Math.sin(n*127.1+31.7)*43758.5453;return v-Math.floor(v);};
 export function path(c,points){c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();}
 export function fill(c,points,color){path(c,points);c.fillStyle=color;c.fill();}
+// Interpolate a planar quadrilateral in clockwise order: upper left, upper right,
+// lower right, lower left. Shared by stone facets and projected window panes.
+export function quadPoint(points,u,v){
+ const [a,b,d,e]=points;
+ return [(a[0]*(1-u)+b[0]*u)*(1-v)+(e[0]*(1-u)+d[0]*u)*v,
+  (a[1]*(1-u)+b[1]*u)*(1-v)+(e[1]*(1-u)+d[1]*u)*v];
+}
+export function windowLight(c,corners,{cool=false,strength=.28}={}){
+ c.save();c.globalCompositeOperation='screen';
+ const rgb=cool?'139,186,224':'255,193,108';
+ const near=quadPoint(corners,.5,0),far=quadPoint(corners,.5,1);
+ const g=c.createLinearGradient(...near,...far);
+ g.addColorStop(0,`rgba(${rgb},${strength})`);g.addColorStop(.65,`rgba(${rgb},${strength*.7})`);g.addColorStop(1,`rgba(${rgb},0)`);
+ c.fillStyle=g;
+ // Leave the mullions dark. The beams end on the receiving surface, not in midair.
+ for(let row=0;row<2;row++)for(let col=0;col<2;col++){
+  const u=col*.5,v=row*.5,p=.025;
+  path(c,[quadPoint(corners,u+p,v+p),quadPoint(corners,u+.5-p,v+p),
+   quadPoint(corners,u+.5-p,v+.5-p),quadPoint(corners,u+p,v+.5-p)]);c.fill();
+ }
+ c.restore();
+}
 const color=(rgb,light)=>`rgb(${rgb.map(v=>Math.round(Math.min(255,Math.max(0,v*light)))).join(',')})`;
 export function masonry(c,x,y,w,h,{seed=0,morning=false,warm=false,course=5}={}){
  c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
