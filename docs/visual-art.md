@@ -27,6 +27,14 @@ shirt and open charcoal collar with no scarf. Its 40-pixel silhouette allocates
 14 pixels to the head, 14 to the torso and 12 to the legs. One pixel of exposed
 neck connects the jaw to the shoulder line. The sprite uses an integer scale,
 counter-swinging arms, bent seated knees and a connected knocking elbow.
+The companion uses the same pixel grid and seat anchor, with layered chestnut
+hair, a cream cardigan and a muted rose dress. Both her seated memory pose and
+walking flashlight appearance use this detailed sprite. Bench spacing follows
+the actual sprite scale so her hair cannot obscure the lead's face.
+
+Facial features are masked to skin pixels. Eye sockets stay fixed while pupils
+move inside them; blinking closes both eyes without shifting the mouth or hair.
+Regression tests cover gaze, expressions and blinking for both characters.
 
 Cached backdrops are composited directly to the display canvas, preserving fine
 slate bevels, masonry shading and chipped cobble edges. The transparent actor and

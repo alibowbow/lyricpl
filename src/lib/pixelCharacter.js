@@ -6,41 +6,76 @@ const P = {
   coat:'#354357', coatDark:'#253244', coatLight:'#53667c', seam:'#718091',
   shirt:'#202936', pants:'#243044', pantsLight:'#46586e', sole:'#596779',
 };
+// Fringe ends above the eye sockets; side locks stay outside the face mask.
 const HEAD = [
   '.....hhhhhh....',
   '...hhhhhhhhh...',
   '..hhmmmmmmhhh..',
   '.hhmmllllmmhhh.',
-  '.hmmmmmhhmmmhh.',
-  'hhmmmhhhshmmhhh',
-  'hhhmmhhssshmhhh',
-  '.hhhhsssssshhh.',
+  '.hmmmmlmmmhhhh.',
+  '.hmmmhmmssshhh.',
+  '.hhmhhsssssshh.',
   '.hhssssssssshh.',
-  '..dsssssLsssd..',
   '..dsssssssssd..',
+  '..dsssssssssd..',
+  '..dssssLssssd..',
   '...dsssssssd...',
   '....dsssssd....',
   '.....ddddd.....',
 ];
-const COLORS={h:P.hair,m:P.hairMid,l:P.hairLight,s:P.skin,d:P.skinShade,L:P.skinLight};
+const FEMALE_HEAD = [
+  '.....hhhhhh....',
+  '...hhhhhhhhh...',
+  '..hhmmmmmmhhh..',
+  '.hhmllmmllmmhh.',
+  '.hmllmmhmmmhhh.',
+  '.hmmmhssshmmhh.',
+  '.hmmhssssshmhh.',
+  '.hmsssssssssmh.',
+  '.hdsssssssssdh.',
+  '.hdsssssssssdh.',
+  '.hdssssLssssdh.',
+  '.hhdsssssssdhh.',
+  '.hhhdsssssdhhh.',
+  '..hhhdddddhhh..',
+];
+const F = {
+  ...P,hair:'#352a30',hairMid:'#594047',hairLight:'#85605e',
+  skin:'#edbda1',skinLight:'#f6d3b0',skinShade:'#c18b78',
+};
 function rect(c,x,y,w,h,color){
   if(w<=0||h<=0)return;
   c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));
 }
-function face(c,x,y,s,{time=0,look=0,mood='wist',warm=0}={}){
-  for(let ry=0;ry<HEAD.length;ry++)for(let rx=0;rx<HEAD[ry].length;rx++){
-    const col=COLORS[HEAD[ry][rx]];if(col)rect(c,x+rx*s,y+ry*s,s,s,col);
-  }
-  const shift=look>.3?1:look<-.3?-1:0,blink=time%241>233;
+function face(c,x,y,s,{time=0,look=0,mood='wist',warm=0,female=false}={}){
+  const palette=female?F:P,head=female?FEMALE_HEAD:HEAD;
+  const colors={h:palette.hair,m:palette.hairMid,l:palette.hairLight,s:palette.skin,d:palette.skinShade,L:palette.skinLight};
   const R=(rx,ry,w,h,col)=>rect(c,x+rx*s,y+ry*s,w*s,h*s,col);
-  for(const ex of [4+shift,9+shift]){
-    R(ex,8,2,1,P.hairMid);
-    if(blink||mood==='smile'){R(ex,9,2,1,P.ink);}
-    else{R(ex+1,9,1,2,P.ink);R(ex,9,1,1,'#f9dfbc');}
-    if(mood==='sad')R(ex,7,2,1,P.skinShade);
+  for(let ry=0;ry<head.length;ry++)for(let rx=0;rx<head[ry].length;rx++){
+    const col=colors[head[ry][rx]];if(col)R(rx,ry,1,1,col);
   }
-  R(7+shift,11,2,1,mood==='smile'?'#975f57':'#ab7064');
-  if(warm>.45){R(13,7,1,3,'#d6b292');R(12,3,1,2,'#87918f');}
+  // Every facial feature is clipped to skin, never painted over fringe or side hair.
+  const feature=(rx,ry,w,h,col)=>{
+    for(let yy=ry;yy<ry+h;yy++)for(let xx=rx;xx<rx+w;xx++){
+      if('sdL'.includes(head[yy]?.[xx]||'.'))R(xx,yy,1,1,col);
+    }
+  };
+  const blink=((time+(female?73:0))%241+241)%241>233;
+  const pupil=look<-.3?0:1;
+  // Eye sockets remain fixed. Only the pupil moves within their two-pixel width.
+  for(const ex of [4,9]){
+    if(mood==='sad')feature(ex,7,2,1,palette.skinShade);
+    if(blink){feature(ex,9,2,1,'#634c4c');continue;}
+    feature(ex,8,2,1,female?'#493438':'#34313a');
+    feature(ex,9,2,1,'#dfc4aa');
+    feature(ex+pupil,9,1,1,female?'#674a42':'#3b434b');
+  }
+  // Subdued cheek and lip colors keep tiny faces readable, without white eye blocks.
+  if(female||mood==='smile'){
+    feature(3,10,1,1,'#d79a89');feature(11,10,1,1,'#d79a89');
+  }
+  feature(7,11,mood==='smile'?2:1,1,mood==='smile'?'#a76c63':'#b48172');
+  if(warm>.45){R(12,3,1,2,female?'#a17a6e':'#687c89');}
 }
 export function drawPixelHead(c,cx,cy,hu,options={}){
   const s=hu/15;face(c,Math.round(cx-7.5*s),Math.round(cy-7*s),s,options);
@@ -99,4 +134,52 @@ export function drawPixelCharacter(c,cx,footY,p,options={}){
   // Full-sized integer sprite: no fractional shrinking that stretches the neck.
   face(c,x+5*s,y,s,{time,look,mood,warm});
   if(warm>.45){R(20,18,1,4,'#a49f91');R(17,27,1,1,'#9a9d96');}
+}
+
+// Companion shares the same face grid, body scale and seat anchor as the lead.
+export function drawPixelCompanion(c,cx,footY,p,options={}){
+  const {time=0,look=-1,mood='smile',warm=.6,seated=false,dangle=false,walk=null}=options;
+  const s=Math.max(1,Math.round(p/3)),stride=walk===null||seated?0:Math.sin(walk);
+  const x=Math.round(cx-12*s),y=Math.round(footY-(seated?27:40)*s-(Math.abs(stride)>.8?s:0));
+  const R=(rx,ry,w,h,col)=>rect(c,x+rx*s,y+ry*s,w*s,h*s,col);
+  const dress='#a77879',shade='#795963',light='#c09691',knit='#c8b69e',knitShade='#9d8e85';
+  // Layered chestnut hair behind the shoulders, tapered into separate locks.
+  R(5,6,15,16,F.hair);R(4,9,3,12,F.hair);R(19,9,3,13,F.hair);
+  R(5,11,2,11,F.hairMid);R(19,10,2,13,F.hairMid);
+  R(5,20,3,4,F.hair);R(18,21,3,4,F.hair);R(6,15,1,7,F.hairLight);
+  if(seated){
+    // Two knees emerge from the skirt, with visible calves and ankle boots.
+    for(const [lx,dy] of [[8,0],[14,-1]]){
+      const shin=dangle?8:6;
+      R(lx,29+dy,3,shin,F.skinShade);R(lx+1,30+dy,2,shin-2,F.skin);
+      R(lx-1,29+dy+shin,5,3,'#44383f');R(lx-1,31+dy+shin,5,1,'#857b7a');
+    }
+  }else{
+    for(const side of [-1,1]){
+      const lx=(side<0?8:14)+Math.round(stride*side),lift=stride*side>.5?1:0;
+      R(lx,30,3,8-lift,F.skinShade);R(lx+1,31,2,5-lift,F.skin);
+      R(lx-1,37-lift,5,3,'#44383f');R(lx-1,39-lift,5,1,'#857b7a');
+    }
+  }
+  // Cream cardigan over a muted rose dress; short neckline and fitted shoulders.
+  R(7,14,11,3,F.hair);R(7,16,11,8,knitShade);R(8,16,9,7,knit);
+  R(11,14,3,1,F.skinShade);R(10,15,5,2,F.skin);
+  R(10,17,5,7,dress);R(9,17,1,6,'#e1cfb1');R(15,17,1,6,'#e1cfb1');
+  R(8,23,9,2,shade);R(11,23,3,1,'#b9a488');
+  R(7,25,11,3,dress);R(6,28,13,seated?3:4,shade);
+  R(8,25,2,seated?5:6,light);R(11,25,2,6,dress);R(15,26,2,seated?4:5,light);
+  R(7,31,11,1,'#be9891');
+  // Sleeves follow the shoulder; seated forearms meet across the lap.
+  R(5,16,3,6,knitShade);R(6,17,2,5,knit);
+  R(18,16,3,6,knitShade);R(18,17,2,5,knit);
+  if(seated){
+    R(6,22,4,3,knit);R(16,22,4,3,knit);R(9,24,4,2,F.skinShade);R(12,24,4,2,F.skin);
+  }else{
+    const swing=Math.round(stride);
+    R(5+swing,22,3,3,knit);R(6+swing,25,2,2,F.skinShade);
+    R(18-swing,22,3,3,knit);R(18-swing,25,2,2,F.skin);
+  }
+  face(c,x+5*s,y,s,{time,look,mood,warm,female:true});
+  // A small brass hair clasp and narrow highlights describe material, not sparkle.
+  R(18,5,1,3,'#c8ad80');R(18,5,1,1,'#ead4a5');
 }

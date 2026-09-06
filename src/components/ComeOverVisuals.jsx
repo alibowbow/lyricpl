@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { drawPixelHead, drawPixelCharacter } from '../lib/pixelCharacter.js';
+import { drawPixelHead, drawPixelCharacter, drawPixelCompanion } from '../lib/pixelCharacter.js';
 import { drawDiorama, compositeDioramaLight } from '../lib/dioramaScenes.js';
 
 // --- Animated multi-scene visualizer for "Come Over" -----------------------
@@ -1030,112 +1030,16 @@ export default function ComeOverVisuals({
     };
 
 
-    // A soft feminine silhouette — the "you" of the song, kept faceless like
-    // a memory. Seated (bench) and standing (crossing the flashlight beam).
+    // The same detailed companion appears in the memory and flashlight scenes.
     const girlSit = (cx, hipY, p) => {
-      const hu = (p * 11) / 3;
-      const HAIR = '#4a3040', HAIR_HI = '#6b4a5c', SKIN = '#f6d3b3', DRESS = '#b56a76', DRESS_SH = '#96525f';
-      // long hair, back layer, falling to the seat
-      ctx.fillStyle = HAIR;
-      ctx.beginPath();
-      ctx.moveTo(cx - 0.5 * hu, hipY - 1.15 * hu);
-      ctx.quadraticCurveTo(cx - 0.62 * hu, hipY - 0.2 * hu, cx - 0.42 * hu, hipY + 0.26 * hu);
-      ctx.lineTo(cx + 0.42 * hu, hipY + 0.26 * hu);
-      ctx.quadraticCurveTo(cx + 0.62 * hu, hipY - 0.2 * hu, cx + 0.5 * hu, hipY - 1.15 * hu);
-      ctx.closePath(); ctx.fill();
-      // legs over the bench edge + little shoes
-      ctx.strokeStyle = SKIN; ctx.lineWidth = 0.14 * hu; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(cx - 0.13 * hu, hipY + 0.1 * hu); ctx.lineTo(cx - 0.15 * hu, hipY + 1.12 * hu); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx + 0.13 * hu, hipY + 0.1 * hu); ctx.lineTo(cx + 0.11 * hu, hipY + 1.12 * hu); ctx.stroke();
-      ctx.fillStyle = '#7a3d4a';
-      ctx.beginPath(); ctx.ellipse(cx - 0.16 * hu, hipY + 1.2 * hu, 0.13 * hu, 0.075 * hu, 0, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(cx + 0.12 * hu, hipY + 1.2 * hu, 0.13 * hu, 0.075 * hu, 0, 0, TAU); ctx.fill();
-      // dress: rounded shoulders, gently flaring over the seat
-      const shoulderY = hipY - 0.95 * hu;
-      const dg = ctx.createLinearGradient(cx - 0.4 * hu, 0, cx + 0.4 * hu, 0);
-      dg.addColorStop(0, DRESS_SH); dg.addColorStop(0.5, DRESS); dg.addColorStop(1, DRESS_SH);
-      ctx.fillStyle = dg;
-      ctx.beginPath();
-      ctx.moveTo(cx - 0.32 * hu, shoulderY);
-      ctx.quadraticCurveTo(cx - 0.44 * hu, hipY - 0.2 * hu, cx - 0.4 * hu, hipY + 0.16 * hu);
-      ctx.quadraticCurveTo(cx, hipY + 0.3 * hu, cx + 0.4 * hu, hipY + 0.16 * hu);
-      ctx.quadraticCurveTo(cx + 0.44 * hu, hipY - 0.2 * hu, cx + 0.32 * hu, shoulderY);
-      ctx.quadraticCurveTo(cx, shoulderY - 0.22 * hu, cx - 0.32 * hu, shoulderY);
-      ctx.closePath(); ctx.fill();
-      // arms resting together in her lap
-      ctx.strokeStyle = DRESS; ctx.lineWidth = 0.17 * hu; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(cx - 0.28 * hu, shoulderY + 0.15 * hu); ctx.quadraticCurveTo(cx - 0.34 * hu, hipY - 0.3 * hu, cx - 0.05 * hu, hipY - 0.1 * hu); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx + 0.28 * hu, shoulderY + 0.15 * hu); ctx.quadraticCurveTo(cx + 0.34 * hu, hipY - 0.3 * hu, cx + 0.05 * hu, hipY - 0.1 * hu); ctx.stroke();
-      ctx.fillStyle = SKIN;
-      ctx.beginPath(); ctx.arc(cx, hipY - 0.1 * hu, 0.07 * hu, 0, TAU); ctx.fill();
-      // neck + chibi face
-      const faceCy = shoulderY - 0.6 * hu, chinY = faceCy + 0.44 * hu;
-      const headRx = 0.42 * hu, headRy = 0.48 * hu;
-      ctx.fillStyle = SKIN;
-      ctx.fillRect(cx - 0.1 * hu, chinY - 0.1 * hu, 0.2 * hu, 0.2 * hu);
-      ctx.beginPath();
-      ctx.moveTo(cx - headRx, faceCy);
-      ctx.quadraticCurveTo(cx - headRx, faceCy + 0.38 * hu, cx, chinY);
-      ctx.quadraticCurveTo(cx + headRx, faceCy + 0.38 * hu, cx + headRx, faceCy);
-      ctx.quadraticCurveTo(cx + headRx, faceCy - headRy, cx, faceCy - headRy);
-      ctx.quadraticCurveTo(cx - headRx, faceCy - headRy, cx - headRx, faceCy);
-      ctx.closePath(); ctx.fill();
-      // blush + gentle closed-happy eyes + a small smile (a warm memory)
-      ctx.fillStyle = 'rgba(235,140,130,0.35)';
-      ctx.beginPath(); ctx.ellipse(cx - 0.23 * hu, faceCy + 0.2 * hu, 0.08 * hu, 0.045 * hu, 0, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(cx + 0.23 * hu, faceCy + 0.2 * hu, 0.08 * hu, 0.045 * hu, 0, 0, TAU); ctx.fill();
-      ctx.strokeStyle = '#3a2a34'; ctx.lineWidth = 0.045 * hu; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(cx - 0.16 * hu, faceCy + 0.17 * hu, 0.085 * hu, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
-      ctx.beginPath(); ctx.arc(cx + 0.16 * hu, faceCy + 0.17 * hu, 0.085 * hu, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
-      ctx.strokeStyle = '#a35a52'; ctx.lineWidth = 0.03 * hu;
-      ctx.beginPath(); ctx.arc(cx, faceCy + 0.32 * hu, 0.055 * hu, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-      // front hair: crown + scalloped fringe + sidelocks framing the face
-      ctx.fillStyle = HAIR;
-      ctx.beginPath();
-      ctx.moveTo(cx - headRx - 0.02 * hu, faceCy + 0.14 * hu);
-      ctx.quadraticCurveTo(cx - headRx - 0.08 * hu, faceCy - headRy, cx, faceCy - headRy - 0.05 * hu);
-      ctx.quadraticCurveTo(cx + headRx + 0.08 * hu, faceCy - headRy, cx + headRx + 0.02 * hu, faceCy + 0.14 * hu);
-      ctx.quadraticCurveTo(cx + headRx - 0.05 * hu, faceCy + 0.02 * hu, cx + 0.3 * hu, faceCy - 0.08 * hu);
-      ctx.quadraticCurveTo(cx + 0.18 * hu, faceCy - 0.3 * hu, cx + 0.06 * hu, faceCy - 0.1 * hu);
-      ctx.quadraticCurveTo(cx - 0.05 * hu, faceCy - 0.3 * hu, cx - 0.16 * hu, faceCy - 0.1 * hu);
-      ctx.quadraticCurveTo(cx - 0.25 * hu, faceCy - 0.28 * hu, cx - 0.3 * hu, faceCy - 0.08 * hu);
-      ctx.quadraticCurveTo(cx - headRx + 0.05 * hu, faceCy + 0.02 * hu, cx - headRx - 0.02 * hu, faceCy + 0.14 * hu);
-      ctx.closePath(); ctx.fill();
-      ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = HAIR_HI;
-      ctx.beginPath(); ctx.ellipse(cx + 0.1 * hu, faceCy - headRy * 0.7, 0.14 * hu, 0.05 * hu, -0.4, 0, TAU); ctx.fill();
-      ctx.restore();
+      drawPixelCompanion(ctx, cx, hipY, p, {
+        time: A.t, seated: true, dangle: true, look: -1, mood: 'smile', warm: .8,
+      });
     };
-
-    const girlStand = (cx, footY, p, col = '#aab6d8') => {
-      const hu = (p * 11) / 3;
-      const sway = Math.sin(A.t * 0.04) * 0.05 * hu;
-      ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineCap = 'round';
-      const hy = footY - 2.42 * hu; // head center
-      // hair, back layer, drifting slightly
-      ctx.beginPath();
-      ctx.moveTo(cx - 0.38 * hu, hy - 0.05 * hu);
-      ctx.quadraticCurveTo(cx - 0.52 * hu + sway, footY - 1.4 * hu, cx - 0.32 * hu + sway, footY - 0.92 * hu);
-      ctx.lineTo(cx + 0.32 * hu + sway, footY - 0.92 * hu);
-      ctx.quadraticCurveTo(cx + 0.52 * hu + sway, footY - 1.4 * hu, cx + 0.38 * hu, hy - 0.05 * hu);
-      ctx.closePath(); ctx.fill();
-      // legs
-      ctx.lineWidth = 0.13 * hu;
-      ctx.beginPath(); ctx.moveTo(cx - 0.09 * hu, footY - 0.9 * hu); ctx.lineTo(cx - 0.12 * hu, footY); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx + 0.09 * hu, footY - 0.9 * hu); ctx.lineTo(cx + 0.12 * hu, footY); ctx.stroke();
-      // dress with shoulders and a waist
-      const hipY2 = footY - 0.85 * hu, waistY2 = footY - 1.5 * hu, shY = footY - 1.92 * hu;
-      ctx.beginPath();
-      ctx.moveTo(cx - 0.4 * hu, hipY2);
-      ctx.quadraticCurveTo(cx - 0.28 * hu, waistY2 + 0.12 * hu, cx - 0.18 * hu, waistY2);
-      ctx.lineTo(cx - 0.24 * hu, shY);
-      ctx.quadraticCurveTo(cx, shY - 0.15 * hu, cx + 0.24 * hu, shY);
-      ctx.lineTo(cx + 0.18 * hu, waistY2);
-      ctx.quadraticCurveTo(cx + 0.28 * hu, waistY2 + 0.12 * hu, cx + 0.4 * hu, hipY2);
-      ctx.quadraticCurveTo(cx, hipY2 + 0.14 * hu, cx - 0.4 * hu, hipY2);
-      ctx.closePath(); ctx.fill();
-      // neck + head
-      ctx.fillRect(cx - 0.07 * hu, hy + 0.28 * hu, 0.14 * hu, 0.24 * hu);
-      ctx.beginPath(); ctx.arc(cx, hy, 0.38 * hu, 0, TAU); ctx.fill();
+    const girlStand = (cx, footY, p) => {
+      drawPixelCompanion(ctx, cx, footY, p, {
+        time: A.t, walk: A.t * .095, look: -1, mood: 'wist', warm: .3,
+      });
     };
 
     // "좀 늦었지" — hurrying beneath the station clock, hands racing
@@ -1204,15 +1108,16 @@ export default function ComeOverVisuals({
       ctx.fillStyle = '#31203a';
       ctx.fillRect(0, groundY, w, h - groundY);
       // the bench
-      const bxc = w * 0.45, seatY = groundY - px * 3.4, bw2 = px * 10;
+      const actorScale = Math.max(1, Math.round(px * .95 / 3));
+      const bxc = w * 0.45, seatY = groundY - actorScale * 14, bw2 = actorScale * 50;
       ctx.fillStyle = '#1d1426';
       ctx.fillRect(bxc - bw2 / 2, seatY - px * 3.4, bw2, px * 0.7);
       ctx.fillRect(bxc - bw2 / 2, seatY, bw2, px * 0.9);
-      ctx.fillRect(bxc - bw2 / 2 + px, seatY + px * 0.9, px * 0.7, px * 2.5);
-      ctx.fillRect(bxc + bw2 / 2 - px * 1.7, seatY + px * 0.9, px * 0.7, px * 2.5);
+      ctx.fillRect(bxc - bw2 / 2 + px, seatY + px * 0.9, px * 0.7, groundY - seatY - px * .9);
+      ctx.fillRect(bxc + bw2 / 2 - px * 1.7, seatY + px * 0.9, px * 0.7, groundY - seatY - px * .9);
       // the two of them, close together
-      idolSit(bxc - px * 2.2, seatY - px * 0.3, px * 0.95, { dangle: true });
-      girlSit(bxc + px * 2.3, seatY - px * 0.3, px * 0.95);
+      idolSit(bxc - actorScale * 12, seatY, px * 0.95, { dangle: true, look: 1 });
+      girlSit(bxc + actorScale * 12, seatY, px * 0.95);
       // remembered fireflies drifting up
       for (let i = 0; i < 9; i += 1) {
         const ph = ((A.t * 0.004) + i / 9) % 1;
@@ -1261,7 +1166,7 @@ export default function ComeOverVisuals({
       const gx = w * (0.42 + 0.36 * ph);
       const fade = Math.sin(ph * Math.PI);
       ctx.save();
-      ctx.globalAlpha = fade * 0.5;
+      ctx.globalAlpha = fade * 0.78;
       girlStand(gx, groundY, px * 0.96);
       ctx.restore();
       for (let i = 0; i < 14; i += 1) {
@@ -2370,4 +2275,3 @@ export default function ComeOverVisuals({
     </div>
   );
 }
-
