@@ -1,3 +1,4 @@
+import { pixelScale } from './actorLayout.js';
 // One shared, code-authored sprite for every lyric scene and pose.
 // 40 pixels tall: 14 head, 14 torso, 12 legs. Neck exposure is one pixel.
 const P = {
@@ -81,22 +82,29 @@ export function drawPixelHead(c,cx,cy,hu,options={}){
   const s=hu/15;face(c,Math.round(cx-7.5*s),Math.round(cy-7*s),s,options);
 }
 export function drawPixelCharacter(c,cx,footY,p,options={}){
-  const {time=0,walk=null,knock=0,look=0,mood='wist',warm=.2,seated=false,dangle=false,noLegs=false}=options;
-  const s=Math.max(1,Math.round(p/3)),moving=walk!==null&&!seated;
+  const {time=0,walk=null,knock=0,look=0,mood='wist',warm=.2,seated=false,kneeling=false,dangle=false,noLegs=false,climbing=false}=options;
+  const s=pixelScale(p),moving=walk!==null&&!seated&&!kneeling;
   const stride=moving?Math.sin(walk):0,bob=moving&&Math.abs(stride)>.8?1:0;
-  // For seated poses footY is the hip anchor used by the existing scene layouts.
-  const x=Math.round(cx-12*s),y=Math.round(footY-(seated?27:40)*s-bob*s);
+  // A seated anchor is the seat surface, exactly under the thighs and coat hem.
+  // Kneeling uses the ground under the folded shins. Climbing supplies its own lift.
+  const x=Math.round(cx-12*s),y=Math.round(footY-(seated?28:kneeling?31:40)*s-(climbing?0:bob*s));
   const R=(rx,ry,w,h,col)=>rect(c,x+rx*s,y+ry*s,w*s,h*s,col);
   if(!seated){c.save();c.globalAlpha*=.28;rect(c,cx-8*s,footY,17*s,s,P.ink);c.restore();}
   if(!noLegs){
     if(seated){
       // Thighs extend across the seat before the knees turn down.
-      const knee=look<0?4:15,shin=dangle?10:6;
-      R(7,25,11,4,P.ink);R(8,26,9,2,P.pantsLight);
-      R(knee,28,4,shin,P.pants);R(knee+5,28,4,shin-1,P.pants);
-      R(knee,28,1,shin,P.pantsLight);R(knee+5,29,1,shin-2,P.pantsLight);
-      R(knee-1,28+shin,6,2,P.ink);R(knee+4,27+shin,6,2,P.ink);
-      R(knee-1,29+shin,6,1,P.sole);R(knee+4,28+shin,6,1,P.sole);
+      const shin=dangle?10:6;
+      R(7,25,11,3,P.ink);R(8,26,9,2,P.pantsLight);
+      // Head turns do not move the knees out from beneath the thighs.
+      for(const knee of [8,14]){
+        R(knee,28,4,shin,P.pants);R(knee,28,1,shin,P.pantsLight);
+        R(knee-1,28+shin,6,2,P.ink);R(knee-1,29+shin,6,1,P.sole);
+      }
+    }else if(kneeling){
+      // Folded lower legs rest on the floor instead of dangling through it.
+      R(7,26,4,4,P.pants);R(13,26,4,4,P.pantsLight);
+      R(4,29,8,2,P.pants);R(13,29,8,2,P.pants);
+      R(3,30,5,1,P.sole);R(18,30,4,1,P.sole);
     }else{
       for(const side of [-1,1]){
         const lx=side<0?7:13,step=Math.round(side*stride*2),lift=moving&&side*Math.cos(walk)>.55?1:0;
@@ -108,7 +116,7 @@ export function drawPixelCharacter(c,cx,footY,p,options={}){
   }
   // Shoulder line meets the jaw. Taper the chest into the waist, then flare the hem.
   R(6,14,12,2,P.ink);R(5,16,14,5,P.ink);R(6,21,12,5,P.ink);
-  R(5,26,14,seated?2:3,P.ink);
+  R(5,26,14,seated||kneeling?2:3,P.ink);
   R(7,16,10,10,P.coat);R(6,17,3,8,P.coatDark);R(16,17,2,9,P.coatLight);
   R(7,26,5,2,P.coat);R(13,26,4,2,P.coatLight);
   R(10,15,5,7,P.shirt);R(11,14,3,1,P.skinShade);
@@ -125,7 +133,7 @@ export function drawPixelCharacter(c,cx,footY,p,options={}){
     R(18,16,3,6,P.ink);R(18,17,2,4,P.coatLight);
     R(19,hy+3,4,3,P.coat);R(21,hy+1,3+reach,3,P.coatLight);
     R(23+reach,hy,2,3,P.skin);R(23+reach,hy,1,1,P.skinLight);
-  }else if(seated){
+  }else if(seated||kneeling){
     R(18,17,3,6,P.coatLight);R(16,23,4,3,P.coat);R(13,25,5,2,P.skin);
   }else{
     R(18,16,3,7,P.ink);R(18,17,2,6,P.coatLight);
@@ -139,8 +147,8 @@ export function drawPixelCharacter(c,cx,footY,p,options={}){
 // Companion shares the same face grid, body scale and seat anchor as the lead.
 export function drawPixelCompanion(c,cx,footY,p,options={}){
   const {time=0,look=-1,mood='smile',warm=.6,seated=false,dangle=false,walk=null}=options;
-  const s=Math.max(1,Math.round(p/3)),stride=walk===null||seated?0:Math.sin(walk);
-  const x=Math.round(cx-12*s),y=Math.round(footY-(seated?27:40)*s-(Math.abs(stride)>.8?s:0));
+  const s=pixelScale(p),stride=walk===null||seated?0:Math.sin(walk);
+  const x=Math.round(cx-12*s),y=Math.round(footY-(seated?28:40)*s-(Math.abs(stride)>.8?s:0));
   const R=(rx,ry,w,h,col)=>rect(c,x+rx*s,y+ry*s,w*s,h*s,col);
   const dress='#a77879',shade='#795963',light='#c09691',knit='#c8b69e',knitShade='#9d8e85';
   // Layered chestnut hair behind the shoulders, tapered into separate locks.

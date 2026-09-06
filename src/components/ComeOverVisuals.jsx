@@ -1,6 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 import { drawPixelHead, drawPixelCharacter, drawPixelCompanion } from '../lib/pixelCharacter.js';
 import { drawDiorama, compositeDioramaLight } from '../lib/dioramaScenes.js';
+import { pixelScale, seatedFootDrop, stairsLayout, advanceStairs, stairPosition } from '../lib/actorLayout.js';
 
 // --- Animated multi-scene visualizer for "Come Over" -----------------------
 // A chibi idol character moves through 31 distinct scenes as the song plays.
@@ -49,7 +50,7 @@ export default function ComeOverVisuals({
     stars: [], drops: [], splashes: [], ripples: [], smoke: [], motes: [], clouds: [], skyline: [],
     ghosts: [], pages: [], dust: [], oarRipples: [],
     wanderer: { x: 0, knockArm: 0, walk: 0 },
-    houseApproach: 0, houseHurry: false, knockTimer: 0, mood: 'wist',
+    houseApproach: 0, houseHurry: false, knockTimer: 0, mood: 'wist', stairProgress: 0,
     beat: 0, flash: 0,
     doorGlow: 0.65, doorGlowTarget: 0.65, doorOpen: 0, doorOpenTarget: 0,
     dawn: 0, dawnTarget: 0, phoneGlow: 0, beam: 0, redPulse: 0,
@@ -86,8 +87,9 @@ export default function ComeOverVisuals({
 
     const setup = (w, h) => {
       const px = Math.max(3, Math.floor(h * 0.018));
+      const previousWidth = A.layout?.w;
+      A.wanderer.x = previousWidth ? A.wanderer.x / previousWidth * w : w * .2;
       A.layout = { w, h, groundY: Math.floor(h * 0.74), px, figW: px * 6 };
-      A.wanderer.x = w * 0.2;
       if (A.sceneCur == null) A.sceneCur = sceneRef.current;
       A.stars = Array.from({ length: Math.floor(w / 6) }, () => ({
         x: Math.random() * w, y: Math.random() * h * 0.7,
@@ -511,11 +513,12 @@ export default function ComeOverVisuals({
         ctx.beginPath(); ctx.moveTo(hx2, h * 0.08); ctx.lineTo(ex2, ey2); ctx.stroke();
         ctx.beginPath(); ctx.arc(ex2, ey2 + px * 0.8, px * 0.8, 0, TAU); ctx.stroke();
       }
-      // bench
+      // The bench surface and seated hips use the same anchor; shoes meet the floor.
+      const seatY = groundY - seatedFootDrop(px);
       ctx.fillStyle = '#243150';
-      ctx.fillRect(0, groundY - px * 2, w, h - groundY + px * 2);
+      ctx.fillRect(0, seatY, w, h - seatY);
       // seated figure
-      idolSit(w * 0.32, groundY - px * 2, px, {});
+      idolSit(w * 0.32, seatY, px, {});
     };
 
     const sceneRooftop = (playing) => {
@@ -562,7 +565,7 @@ export default function ComeOverVisuals({
         ctx.restore();
       });
       // figure sitting on the ledge, legs dangling
-      idolSit(w * 0.3, groundY, px, { dangle: true });
+      idolSit(w * 0.3, groundY - px, px, { dangle: true });
     };
 
     const sceneHouse = (playing) => {
@@ -752,7 +755,7 @@ export default function ComeOverVisuals({
       ctx.beginPath();
       ctx.moveTo(-px * 8, 0); ctx.lineTo(px * 8, 0); ctx.lineTo(px * 5, px * 3); ctx.lineTo(-px * 5, px * 3); ctx.closePath();
       ctx.fill();
-      idolSit(0, -px * 0.5, px, { noLegs: true });
+      idolSit(0, 0, px, { noLegs: true });
       // a small bow lantern, glowing against the dark water
       ctx.fillStyle = '#0a0b16';
       ctx.fillRect(px * 6.4, -px * 4.6, px * 0.5, px * 2.6);
@@ -971,7 +974,7 @@ export default function ComeOverVisuals({
         ctx.fillRect(mx, my, px * 0.6, px * 0.6);
       }
       // he kneels beside it
-      idolSit(w * 0.4, groundY - px * 0.4, px * 0.95, {});
+      idol(w * 0.4, groundY, px * 0.95, { kneeling: true });
     };
 
     // "벼랑 끝 그 앞" — at the wind-blown cliff edge over a dark sea
@@ -1108,7 +1111,7 @@ export default function ComeOverVisuals({
       ctx.fillStyle = '#31203a';
       ctx.fillRect(0, groundY, w, h - groundY);
       // the bench
-      const actorScale = Math.max(1, Math.round(px * .95 / 3));
+      const actorScale = pixelScale(px * .95);
       const bxc = w * 0.45, seatY = groundY - actorScale * 14, bw2 = actorScale * 50;
       ctx.fillStyle = '#1d1426';
       ctx.fillRect(bxc - bw2 / 2, seatY - px * 3.4, bw2, px * 0.7);
@@ -1792,20 +1795,27 @@ export default function ComeOverVisuals({
       ctx.fillStyle = 'rgba(255,206,110,0.85)';
       ctx.fillRect(w * 0.09 - px * 1.2, h * 0.8 - px * 0.7, px * 2.4, px * 1.4);
       // him in the back seat, folded into himself
+      const seatY = h * .76 - seatedFootDrop(px), seatX = w * .4, seatWidth = pixelScale(px) * 30;
+      const seatScale = pixelScale(px);
+      ctx.fillStyle = '#26324c';
+      ctx.fillRect(seatX - seatWidth / 2, seatY - 17 * seatScale, seatWidth, 17 * seatScale);
+      ctx.fillStyle = '#35415a';ctx.fillRect(seatX - seatWidth / 2, seatY - 17 * seatScale, seatWidth, seatScale);
       ctx.fillStyle = '#171f3e';
-      ctx.fillRect(w * 0.24, h * 0.72, px * 12, px * 2);
-      idolSit(w * 0.4, h * 0.7, px, {});
+      ctx.fillRect(seatX - seatWidth / 2, seatY, seatWidth, seatedFootDrop(px));
+      ctx.fillStyle = '#43506a';ctx.fillRect(seatX - seatWidth / 2, seatY, seatWidth, seatScale);
+      ctx.fillStyle = '#0d152b';ctx.fillRect(seatX - seatWidth / 2 - seatScale, h * .76, seatWidth + 2 * seatScale, seatScale);
+      idolSit(seatX, seatY, px, {});
     };
 
     // the hillside steps up to her neighbourhood — the last stretch home
     const sceneStairs = (playing) => {
-      const { w, h, groundY, px, figW } = A.layout;
+      const { w, h, px } = A.layout;
       skyGrad('#111a3e', '#2a3161', h * 0.9);
       moon(w * 0.82, h * 0.12, Math.max(8, h * 0.045));
       stars(0.8);
       // terraced flight climbing to the right
-      const x0 = w * 0.06, y0 = groundY + px * 2;
-      const stepRun = px * 4.6, stepRise = px * 1.9, steps = 12;
+      const stair = stairsLayout(w, h);
+      const { x0, y0, stepRun, stepRise, steps } = stair;
       // small hillside homes above the flight
       [[0.3, 4.5], [0.52, 7], [0.74, 9.5]].forEach(([fx3, lift]) => {
         const hx3 = w * fx3, hy3 = y0 - lift * stepRise - px * 5.5;
@@ -1842,9 +1852,9 @@ export default function ComeOverVisuals({
       ctx.fillStyle = lg5;
       ctx.fillRect(lpx - px * 10, lpTop - px * 4, px * 20, px * 18);
       // he climbs, one landing at a time
-      if (playing) { A.wanderer.x += Math.max(0.4, w * 0.0014); A.wanderer.walk += 0.11; if (A.wanderer.x > w * 0.86) A.wanderer.x = w * 0.02; }
-      const k = Math.max(0, Math.min(steps, Math.floor((A.wanderer.x - x0) / stepRun)));
-      idol(A.wanderer.x, y0 - k * stepRise, px, { walk: A.wanderer.walk });
+      A.stairProgress = advanceStairs(A.stairProgress, playing);
+      const position = stairPosition(A.stairProgress, stair);
+      idol(position.x, position.y, px, { look: 1, climbing: true, walk: position.moving && playing ? position.walk : null });
       rain(0.3, playing);
     };
 
@@ -2109,6 +2119,7 @@ export default function ComeOverVisuals({
         if (A.veil < 0.05) A.transitionType = transitionRef.current;
         A.veil += (1 - A.veil) * 0.13;
         if (A.veil > 0.92) {
+          if (target === 'stairs') A.stairProgress = 0;
           // walking in from the street starts fresh on each visit to the house,
           // with the door closed again — the full opening belongs to the finale
           if (target === 'house') {

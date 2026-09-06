@@ -52,6 +52,17 @@ hair, a cream cardigan and a muted rose dress. Both her seated memory pose and
 walking flashlight appearance use this detailed sprite. Bench spacing follows
 the actual sprite scale so her hair cannot obscure the lead's face.
 
+`actorLayout.js` shares integer sprite scale, seat surfaces and ground contact
+between characters and scenery. Seated thighs and coat hems meet the seat at
+sprite row 28; both knees remain underneath the thighs when the head turns.
+The room chair's seat, back and legs scale with its occupant, with shoe soles
+meeting the chair's floor anchor. Storm and memory use a ground-anchored kneeling
+pose. Storm's resting actor has a fixed position, without walking drift.
+Train, taxi, rooftop and boat seating use the actual drawn support surface.
+The stair flight fits the viewport and uses independent normalized progress:
+it advances continuously, stops at the top, preserves progress on pause/resize,
+and resets only on entry to a new visit. It never wraps to the starting position.
+
 Facial features are masked to skin pixels. Each open eye is a single vertical
 1-by-2 stroke, including at left/right gaze. There is no horizontal upper lid
 that could form an L shape. Blinking closes each eye to one pixel.

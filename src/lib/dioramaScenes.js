@@ -1,4 +1,5 @@
 import { masonry, timber, plaster, castShadow, wetPath, puddles, quadPoint, windowLight } from './surfaceMaterials.js';
+import { chairLayout, pixelScale, seatedFootDrop } from './actorLayout.js';
 // Procedural miniature sets. Pixel geometry and display-resolution light are separate.
 const hash=n=>{const v=Math.sin(n*127.1+31.7)*43758.5453;return v-Math.floor(v);};
 const rect=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));};
@@ -295,7 +296,7 @@ function streetSet(c,w,h,scene){
  return {gy,lights:[[lx-9,ly, w*.2],[w*.19,h*.43,w*.13]],actorY:gy,actorX:w*.47,
   pools:[{x:w*.52,y:h*.84,rx:w*.12,ry:h*.032},{x:w*.73,y:h*.77,rx:w*.08,ry:h*.021},{x:w*.22,y:h*.95,rx:w*.14,ry:h*.025}]};
 }
-function roomSet(c,w,h){
+function roomSet(c,w,h,p){
  rect(c,0,0,w,h,'#323b4b');
  poly(c,[[0,0],[w*.68,h*.08],[w*.68,h*.65],[0,h*.78]],'#48505a');
  poly(c,[[w*.68,h*.08],[w,0],[w,h*.78],[w*.68,h*.65]],'#293c4d');
@@ -394,8 +395,17 @@ function roomSet(c,w,h){
  const cupX=w*.405,cupY=deskY-5;
  c.save();c.strokeStyle='#c6c6b0';c.lineWidth=1;c.beginPath();c.arc(cupX+4,cupY-2,2,Math.PI*1.5,Math.PI*.5);c.stroke();c.restore();
  rect(c,cupX,cupY-5,4,7,'#acbbb7');rect(c,cupX,cupY-5,1,6,'#d4dbbf');rect(c,cupX+1,cupY-5,2,1,'#586561');
- rect(c,w*.55,h*.73,23,4,'#9a8b7c');rect(c,w*.56,h*.73+4,2,10,'#384653');rect(c,w*.55+20,h*.73+4,2,10,'#384653');
- return {gy:h*.78,pools:[],actorX:w*.59,actorY:h*.73,lights:[[lx,ly,w*.35],[wx+ww/2,wy+wh/2,w*.2]]};
+ // The seat, hips and shoe soles share one sprite-scaled support geometry.
+ const actorX=w*.59,actorP=p*1.1,seat=chairLayout(actorX,h*.82-seatedFootDrop(actorP),actorP),s=pixelScale(actorP);
+ const {x:sx,y:seatY,w:sw,floorY}=seat;
+ glow(c,actorX,floorY,sw*.8,'rgba(14,22,29,.2)');
+ for(const legX of [sx+s,sx+sw-3*s]){
+  rect(c,legX,seatY-seat.backHeight,2*s,floorY-seatY+seat.backHeight,'#455052');
+  line(c,legX,seatY-seat.backHeight,legX,floorY,'#a6977f',.65);
+ }
+ for(let k=0;k<3;k++)rect(c,sx,seatY-seat.backHeight+k*4*s,sw,2*s,'#93846f');
+ rect(c,sx,seatY,sw,seat.thickness,'#796e60');rect(c,sx,seatY,sw,s,'#b4a088');
+ return {gy:floorY,pools:[],seat,actorX,actorY:seatY,lights:[[lx,ly,w*.35],[wx+ww/2,wy+wh/2,w*.2]]};
 }
 export function drawDiorama(c,A,scene,playing,reduced,actor){
  if(!SETS.has(scene))return false;
@@ -403,7 +413,7 @@ export function drawDiorama(c,A,scene,playing,reduced,actor){
  // Static masonry is cached, avoiding thousands of primitive draws every frame.
  if(!A.diorama||A.diorama.scene!==scene||A.diorama.w!==w||A.diorama.h!==h){
   const canvas=document.createElement('canvas');canvas.width=w*2;canvas.height=h*2;const cc=canvas.getContext('2d');cc.scale(2,2);
-  const set=home?homeSet(cc,w,h,morning):scene==='room'?roomSet(cc,w,h):streetSet(cc,w,h,scene);
+  const set=home?homeSet(cc,w,h,morning):scene==='room'?roomSet(cc,w,h,p):streetSet(cc,w,h,scene);
   // Rebuilds dispose the preceding cache; no scene-sized buffers accumulate.
   if(A.diorama){A.diorama.canvas.width=0;A.diorama.canvas.height=0;}
   // Local light pools are baked into the set, with broad low-contrast bounce.
@@ -456,15 +466,16 @@ export function drawDiorama(c,A,scene,playing,reduced,actor){
  }
  const approach=home?(morning||reduced?1:smooth(A.houseApproach)):1;
  if(playing&&!reduced)A.wanderer.walk+=.095;
- const x=home?D.actorX-(1-approach)*w*.19:scene==='room'?D.actorX:w*(.47+Math.sin(t*.002)*.11);
- const pose={walk:scene==='room'||scene==='storm'||reduced||home&&approach>.99?null:A.wanderer.walk,knock:home&&approach>.98?A.wanderer.knockArm:0,look:1,mood:morning?'smile':A.mood,warm:home?.85:.5,seated:scene==='room'||scene==='storm'};
+ const x=home?D.actorX-(1-approach)*w*.19:scene==='room'||scene==='storm'?D.actorX:w*(.47+Math.sin(t*.002)*.11);
+ const pose={walk:scene==='room'||scene==='storm'||reduced||home&&approach>.99?null:A.wanderer.walk,knock:home&&approach>.98?A.wanderer.knockArm:0,look:1,mood:morning?'smile':A.mood,warm:home?.85:.5,seated:scene==='room',kneeling:scene==='storm'};
  const actorP=p*1.1;
  // Ground shadow points away from the set's lamp, not a hard-coded direction.
  const light=D.lights[D.lights.length-1],shadowX=Math.max(-w*.14,Math.min(w*.14,(x-light[0])*.55));
- c.save();c.globalAlpha=.27;poly(c,[[x-5,D.actorY],[x+6,D.actorY],[x+shadowX+3,D.actorY+h*.08],[x+shadowX-7,D.actorY+h*.07]],'#122332');c.restore();
+ const supportY=D.seat?.floorY??D.actorY;
+ c.save();c.globalAlpha=.27;poly(c,[[x-5,supportY],[x+6,supportY],[x+shadowX+3,supportY+h*.08],[x+shadowX-7,supportY+h*.07]],'#122332');c.restore();
  if(D.pools?.length){c.save();wetPath(c,D.pools);c.clip();c.translate(0,D.actorY*1.33);c.scale(1,-.33);c.globalAlpha=.16;actor(x,D.actorY,actorP,pose);c.restore();}
  actor(x,D.actorY,actorP,pose);
- if(scene==='room')rect(c,x+7,D.actorY-10,3,5,A.phoneGlow>.1?'#e4f4ec':'#849fa8');
+ if(scene==='room'){const s=pixelScale(actorP);rect(c,x+3*s,D.actorY-7*s,2*s,4*s,A.phoneGlow>.1?'#e4f4ec':'#849fa8');}
  if(!morning&&scene!=='room'){
   for(let i=0;i<(scene==='storm'?85:42);i++){
    const depth=.5+hash(i)*1.2,xx=(hash(i+71)*w-t*.14*depth+w*100)%w,yy=(hash(i+20)*h+t*depth)%(h+12)-8;
