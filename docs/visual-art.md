@@ -11,13 +11,24 @@ hallway. Props are limited to useful architectural details, shutters, a lamp,
 crate, drain and interior furniture. No decorative grass or flowers are added.
 Receding walls use perspective masonry and inset windows. Street facades alternate
 shop awnings and residential balconies, with projecting signs, gutters and floor
-cornices. The home adds stoop rails, a low boundary wall and a foundation vent.
+cornices. The home sits on a raised stone terrace with a stair flight, iron railings, an
+uphill arched passage and a neighbouring facade. A dormer and entrance canopy
+break up the roof silhouette; half-timber framing distinguishes the wall planes.
 The room has converging timber floorboards, recessed wall panels, framed artwork
 and a stocked bookshelf; material changes distinguish the interior from the street.
+
+`surfaceMaterials.js` supplies deterministic chipped stone courses, bevel shading,
+wood grain, plaster texture and projected occluder shadows. These are authored
+Canvas primitives; they do not require normal maps or a shader pipeline.
 
 Static masonry, distant skylines, stone courses and light bounce are cached in a
 canvas with twice the geometry-buffer width and height. Only actors, door motion, rain and reflections are redrawn.
 The cache is replaced on scene/size changes and released on component cleanup.
+The previous backing store is explicitly cleared on replacement. A temporary
+reflection copy is released immediately after use. Wet-surface paths mask both
+cached architecture reflections and animated ripples/actor reflections; dry
+pavement and the room floor receive no reflection overlay. Ground shadows point
+away from the scene lamp. Foreground masonry blur is baked into the home cache.
 The original 23 other scenes retain their lyric-specific compositions.
 
 `pixelCharacter.js` supplies the shared pixel character, facial expressions,
@@ -32,8 +43,9 @@ hair, a cream cardigan and a muted rose dress. Both her seated memory pose and
 walking flashlight appearance use this detailed sprite. Bench spacing follows
 the actual sprite scale so her hair cannot obscure the lead's face.
 
-Facial features are masked to skin pixels. Eye sockets stay fixed while pupils
-move inside them; blinking closes both eyes without shifting the mouth or hair.
+Facial features are masked to skin pixels. Each open eye is a single vertical
+1-by-2 stroke, including at left/right gaze. There is no horizontal upper lid
+that could form an L shape. Blinking closes each eye to one pixel.
 Regression tests cover gaze, expressions and blinking for both characters.
 
 Cached backdrops are composited directly to the display canvas, preserving fine
@@ -49,3 +61,9 @@ Validation: `npm test`, `npm run build`, and a browser sweep of all 31 scenes.
 Check playback controls, final-open, pause, reduced motion, parent resizing,
 no image requests and no runtime errors. Final pixels intentionally vary inside
 geometry-grid blocks because lighting is rendered at display resolution.
+
+Research references (principles only, no copied code or game assets):
+- Square Enix / Acquire on environment detail and lighting:
+  https://www.unrealengine.com/developer-interviews/octopath-traveler-ii-builds-a-bigger-bolder-world-in-its-stunning-hd-2d-style
+- 2D surface lighting principles: https://github.com/mattdesl/lwjgl-basics/wiki/ShaderLesson6
+- Tile variation: https://doc.mapeditor.org/en/stable/manual/terrain/

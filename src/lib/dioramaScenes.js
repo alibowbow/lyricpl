@@ -1,3 +1,4 @@
+import { masonry, timber, plaster, castShadow, wetPath, puddles } from './surfaceMaterials.js';
 // Procedural miniature sets. Pixel geometry and display-resolution light are separate.
 const hash=n=>{const v=Math.sin(n*127.1+31.7)*43758.5453;return v-Math.floor(v);};
 const rect=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));};
@@ -19,16 +20,7 @@ function window(c,x,y,w,h,lit=true){
  rect(c,x+w*.65,y+h*.82,w*.12,h*.18,'#705449');
 }
 function wall(c,x,y,w,h,seed=0,morning=false){
- rect(c,x,y,w,h,morning?'#817878':'#4b535e');
- c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
- for(let yy=0;yy<h;yy+=5)for(let xx=-8;xx<w;xx+=12){
-  const bx=x+xx+(yy%10?6:0),n=hash(xx+yy*53+seed);
-  rect(c,bx,y+yy,11,4,(morning?['#847d7c','#958985','#706f75','#8d817b']:['#535965','#59606a','#414e5c','#616570'])[Math.floor(n*4)]);
-  c.fillStyle=morning?'rgba(201,185,162,.22)':'rgba(142,160,169,.18)';c.fillRect(bx+.8,y+yy+.4,9.5,.45);
-  if(n>.55){c.fillStyle='rgba(18,32,45,.18)';c.fillRect(bx+2+n*3,y+yy+2,3,.5);}
-
- }
- c.restore();
+ masonry(c,x,y,w,h,{seed,morning,warm:seed%3===2});
 }
 // Bilinear masonry on receding walls; joints follow the wall's perspective.
 function sideWall(c,points,rows,cols,morning=false){
@@ -77,29 +69,28 @@ function ground(c,w,h,horizon,morning){
  const g=c.createLinearGradient(0,horizon,0,h);g.addColorStop(0,morning?'#878983':'#485d6b');g.addColorStop(1,morning?'#535d66':'#213648');c.fillStyle=g;c.fillRect(0,horizon,w,h-horizon);
  // Rounded, chipped cobbles grow toward the camera; subdued joints avoid visual clutter.
  let prev=horizon;
- for(let row=1;row<=26;row++){
-  const f=row/26,y=horizon+(h-horizon)*f*f,dy=y-prev,size=3+f*17;
+ for(let row=1;row<=34;row++){
+  const f=row/34,y=horizon+(h-horizon)*f*f,dy=y-prev,size=3+f*12;
   for(let col=-1;col<w/size+1;col++){
-   const x=col*size+(row%2)*size*.5,n=hash(row*61+col*7),inset=.35+f*.4;
-   const top=prev+.4,bottom=y-.4,left=x+inset,right=x+size-inset,ch=Math.min(1.5,dy*.22);
+   const x=col*size+(row%2)*size*.5,n=hash(row*61+col*7),inset=.15+f*.22;
+   const top=prev+.4,bottom=y-.4,left=x+inset,right=x+size-inset,ch=Math.min(.65,dy*.12);
    c.beginPath();c.moveTo(left+ch,top);c.lineTo(right-ch,top);c.lineTo(right,top+ch);c.lineTo(right-.5,bottom-ch);c.lineTo(right-ch,bottom);c.lineTo(left+ch,bottom);c.lineTo(left,bottom-ch);c.lineTo(left,top+ch);c.closePath();
-   c.fillStyle=(morning?['#77807f','#858883','#6c787d','#8a8a81']:['#405565','#4a5e6b','#354d60','#526570'])[Math.floor(n*4)];c.fill();
+   c.fillStyle=(morning?['#83887d','#909083','#748080','#969183']:['#52626a','#5a686d','#465963','#626e70'])[Math.floor(n*4)];c.fill();
    c.strokeStyle=morning?'rgba(207,199,167,.27)':'rgba(164,190,196,.21)';c.lineWidth=.45;c.beginPath();c.moveTo(left+ch,top+.3);c.lineTo(right-ch,top+.3);c.stroke();
-   if(n>.7&&dy>3){c.fillStyle='rgba(17,35,47,.15)';c.fillRect(left+size*.25,top+dy*.35,size*.28,.55);}
+   if(dy>2){
+    c.fillStyle='rgba(17,30,37,.2)';c.fillRect(left+.4,bottom-.55,size-inset*2-.7,.45);
+    for(let k=0;k<3;k++){const q=hash(col*13+row*5+k);c.fillStyle=k%2?'rgba(160,164,144,.16)':'rgba(14,30,39,.13)';c.fillRect(left+q*size*.7,top+dy*(.25+q*.4),1+q*size*.22,.45);}
+    if(n>.86){line(c,left+size*.4,top,left+size*.53,top+dy*.6,'rgba(13,29,38,.4)',.45);}
+   }
   }prev=y;
  }
- // Dark puddle interiors with thin sky-reflecting edges.
- for(let i=0;i<13;i++){
-  const x=hash(i+48)*w,y=horizon+(h-horizon)*(.12+hash(i+9)*.87),s=6+hash(i+33)*w*.09;
-  c.save();c.globalAlpha=.24;poly(c,[[x-s,y],[x+s*.8,y-1],[x+s,y+2],[x-s*.7,y+3]],'#172d3d');
-  c.globalAlpha=.2;line(c,x-s*.7,y+3,x+s*.8,y+2,'#a9c4c9',.5);c.restore();
- }
+
 }
 function sky(c,w,h,morning){
  const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,morning?'#414f72':'#101f35');g.addColorStop(.65,morning?'#bd9da1':'#334c62');g.addColorStop(1,morning?'#ead4b0':'#82929a');c.fillStyle=g;c.fillRect(0,0,w,h);
  if(morning)glow(c,w*.78,h*.55,w*.4,'rgba(255,212,153,.6)');
  else{glow(c,w*.72,h*.2,w*.15,'rgba(153,198,220,.15)');rect(c,w*.72,h*.2,4,5,'#d9e0d5');}
- c.save();c.filter='blur(0.65px)';
+ c.save();c.filter='blur(1.2px)';
  for(let layer=0;layer<3;layer++){
   const base=h*(.65+layer*.12),bw=12+layer*11;
   for(let i=-1;i<w/bw+1;i++){
@@ -112,71 +103,106 @@ function sky(c,w,h,morning){
  c.restore();
 }
 function homeSet(c,w,h,morning){
- const gy=h*.72,x=w*.18,y=h*.31,fw=w*.48,fh=gy-y,side=w*.14,rise=h*.075;
- sky(c,w,h*.7,morning);ground(c,w,h,h*.58,morning);
- // Right-hand wall, foundation and eaves establish an actual solid building.
- sideWall(c,[[x+fw,y],[x+fw+side,y-rise],[x+fw+side,gy-rise],[x+fw,gy]],Math.round(fh/5),5,morning);
+ const gy=h*.69,x=w*.24,y=h*.35,fw=w*.4,fh=gy-y,side=w*.13,rise=h*.065;
+ sky(c,w,h*.78,morning);ground(c,w,h,h*.56,morning);
+ // An uphill passage and its arch put the courtyard inside a larger neighbourhood.
+ for(let i=0;i<9;i++){
+  const sy=h*.51+i*h*.019,sw=w*(.065+i*.009),sx=w*.87-sw*.5;
+  rect(c,sx,sy,sw,h*.019,morning?'#767d77':'#455963');line(c,sx,sy,sx+sw,sy,morning?'#b7b49d':'#82918f',.7);
+ }
+ const archX=w*.79,archY=h*.28,archW=w*.19,archH=h*.34;
+ // Two piers and a semicircular ring leave the opening transparent to the staircase.
+ wall(c,archX,archY+archW*.5,archW*.2,archH,22,morning);
+ wall(c,archX+archW*.8,archY+archW*.5,archW*.2,archH,23,morning);
+ c.save();c.beginPath();c.arc(archX+archW*.5,archY+archW*.5,archW*.5,Math.PI,0);c.arc(archX+archW*.5,archY+archW*.5,archW*.3,0,Math.PI,true);c.closePath();c.clip();
+ wall(c,archX,archY,archW,archW*.5,26,morning);c.restore();
+ for(let i=0;i<=10;i++){const a=Math.PI+i*Math.PI/10;line(c,archX+archW*.5+Math.cos(a)*archW*.31,archY+archW*.5+Math.sin(a)*archW*.31,archX+archW*.5+Math.cos(a)*archW*.49,archY+archW*.5+Math.sin(a)*archW*.49,'#364650',.65);}
+ for(const pierX of [archX,archX+archW*.8])rect(c,pierX-2,archY+archW*.5-2,archW*.2+4,3,morning?'#a7a58e':'#798984');
+ // A cropped neighbouring house frames the left side without covering the approach.
+ wall(c,-w*.055,h*.32,w*.22,h*.37,8,morning);
+ plaster(c,0,h*.36,w*.145,h*.2,morning);
+ timber(c,w*.025,h*.35,3,h*.25,true,3);timber(c,0,h*.57,w*.17,3);
+ roof(c,-w*.04,h*.32,w*.205,h*.135,morning);
+ window(c,w*.035,h*.405,w*.065,h*.105,true);
+ // Raised terrace: a stone retaining face with an open flight of steps.
+ const terrace=h*.77,stairL=w*.405,stairR=w*.685;
+ wall(c,0,terrace,stairL,h*.085,41,morning);wall(c,stairR,terrace,w-stairR,h*.085,43,morning);
+ rect(c,0,terrace-2,stairL,3,morning?'#b5b29a':'#89968e');rect(c,stairR,terrace-2,w-stairR,3,morning?'#b5b29a':'#89968e');
+ for(let i=0;i<5;i++){
+  const sy=terrace+i*h*.017,left=stairL-i*w*.006,right=stairR+i*w*.006;
+  rect(c,left,sy,right-left,h*.017,morning?'#6e7673':'#3d515f');
+  rect(c,left,sy,right-left,h*.006,morning?'#b3af96':'#899790');
+  for(let k=1;k<6;k++)line(c,left+(right-left)*k/6,sy,left+(right-left)*k/6,sy+h*.013,'rgba(27,41,46,.25)',.5);
+ }
+ // Each house plane has its own illumination; mixed plaster/timber replaces uniform brick.
+ sideWall(c,[[x+fw,y],[x+fw+side,y-rise],[x+fw+side,gy-rise],[x+fw,gy]],Math.round(fh/4),6,morning);
  wall(c,x,y,fw,fh,5,morning);
- poly(c,[[x+fw-3,y],[x+fw+side+4,y-rise],[x+fw+fw*.18,y-h*.13]],'#26364a');
- roof(c,x,y,fw,h*.13,morning);
- wall(c,x+fw*.18,y-h*.2,fw*.065,h*.13,12,morning);rect(c,x+fw*.18-2,y-h*.2,fw*.065+4,3,'#a4a19a');
- // Corner quoins and drainpipe.
- for(let yy=y+6;yy<gy;yy+=8){rect(c,x,yy,6,4,'#879092');rect(c,x+fw-5,yy,5,4,'#6c7981');}
- rect(c,x+fw-1,y+5,2,fh-5,'#172939');rect(c,x+fw-2,y+5,1,fh-5,'#8f9995');
- const wx=x+fw*.13,wy=y+fh*.25,ww=fw*.28,wh=fh*.37;
+ plaster(c,x+4,y+3,fw-8,fh*.49,morning);
+ timber(c,x+fw*.025,y+2,3,fh*.64,true,5);timber(c,x+fw*.49,y+2,3,fh*.58,true,8);
+ timber(c,x+fw*.94,y+2,3,fh*.72,true,9);timber(c,x,y+fh*.5,fw,3,false,11);
+ // Shallow diagonal brace and its cast shadow describe the half-timber construction.
+ line(c,x+fw*.05,y+5,x+fw*.27,y+fh*.48,'#3f4443',2);line(c,x+fw*.05-1,y+5,x+fw*.27-1,y+fh*.48,'#8d8973',.6);
+ poly(c,[[x+fw-3,y],[x+fw+side+4,y-rise],[x+fw+fw*.18,y-h*.18]],'#243749');
+ roof(c,x,y,fw,h*.18,morning);
+ // A dormer interrupts the roof silhouette and adds a second architectural scale.
+ const dormX=x+fw*.28,dormY=y-h*.11,dormW=fw*.26,dormH=h*.085;
+ castShadow(c,[[dormX,dormY+dormH],[dormX+dormW,dormY+dormH]],[x-w*.3,y-h*.3],.22,.28);
+ plaster(c,dormX,dormY,dormW,dormH,morning);
+ poly(c,[[dormX-2,dormY],[dormX+dormW*.5,dormY-h*.05],[dormX+dormW+2,dormY]],morning?'#777b76':'#4d6168');
+ line(c,dormX-3,dormY,dormX+dormW*.5,dormY-h*.05,'#a4aa9b',1.4);line(c,dormX+dormW*.5,dormY-h*.05,dormX+dormW+3,dormY,'#718990',1.4);
+ window(c,dormX+dormW*.28,dormY+3,dormW*.44,dormH*.62,true);
+ wall(c,x+fw*.12,y-h*.24,fw*.075,h*.14,12,morning);rect(c,x+fw*.12-2,y-h*.24,fw*.075+4,3,'#a4a19a');
+ for(let yy=y+5;yy<gy;yy+=7){rect(c,x,yy,5,3,'#90968a');rect(c,x+fw-5,yy,5,3,'#6c7e80');}
+ // Deep window reveals, shutters and a small tiled canopy over the entrance.
+ const wx=x+fw*.105,wy=y+fh*.24,ww=fw*.27,wh=fh*.4;
  window(c,wx,wy,ww,wh);
- // Foundation, a raised stoop and three shallow steps.
- rect(c,x-2,gy,fw+4,4,'#1b2b3b');rect(c,x-3,gy+4,fw+6,2,'#76838a');
- const dx=x+fw*.61,dy=y+fh*.19,dw=fw*.23,dh=gy-dy;
- rect(c,dx-5,dy-5,dw+10,dh+5,'#253240');rect(c,dx-4,dy-4,dw+8,3,'#afa696');
- rect(c,dx-3,dy,dw+6,dh,'#998c7c');rect(c,dx,dy,dw,dh,'#352e32');
- for(let i=0;i<3;i++){rect(c,dx-7-i*3,gy+i*3,dw+14+i*6,3,'#555e67');rect(c,dx-7-i*3,gy+i*3,dw+14+i*6,1,'#a4a59b');}
- const lx=dx+dw+fw*.09,ly=dy+fh*.15;
- line(c,lx,ly-8,lx,ly+5,'#152635',2);rect(c,lx-4,ly-5,8,9,'#172b39');rect(c,lx-2,ly-4,4,6,'#ffe4ab');rect(c,lx-5,ly-7,10,2,'#809391');
- rect(c,x+fw+side*.35,gy-rise*.65-12,side*.25,8,'#213649');rect(c,x+fw+side*.35+1,gy-rise*.65-11,side*.25-2,2,'#8f9fa2');
- // Weathered timber shutter, exposed hinges and a restrained house number.
- for(let side=0;side<2;side++){
-  const sx=side?wx+ww+4:wx-9;
-  rect(c,sx,wy,6,wh,'#354853');
-  for(let yy=wy+2;yy<wy+wh;yy+=4)rect(c,sx+1,yy,4,1,'#6c7c7d');
+ for(const sx of [wx-8,wx+ww+3]){timber(c,sx,wy,5,wh,true,15);for(let yy=wy+3;yy<wy+wh;yy+=4)line(c,sx,yy,sx+5,yy,'#9b9680',.5);}
+ const dx=x+fw*.64,dy=y+fh*.19,dw=fw*.22,dh=gy-dy;
+ rect(c,dx-4,dy-4,dw+8,dh+4,'#182a35');wall(c,dx-7,dy-6,5,dh+6,15,morning);wall(c,dx+dw+2,dy-6,5,dh+6,16,morning);
+ rect(c,dx-6,dy-7,dw+12,3,'#a5a38c');rect(c,dx-2,dy,dw+4,dh,'#8b7d65');
+ castShadow(c,[[dx-8,dy-4],[dx+dw+8,dy-4]],[x-w*.4,y-h*.7],.23,.25);
+ roof(c,dx-3,dy-6,dw+6,h*.026,morning);
+ timber(c,dx-6,dy-3,2,dh*.3,true);timber(c,dx+dw+4,dy-3,2,dh*.3,true);
+ for(let i=0;i<3;i++){rect(c,dx-6-i*2,gy+i*2,dw+12+i*4,2,'#65736f');line(c,dx-6-i*2,gy+i*2,dx+dw+6+i*2,gy+i*2,'#a8ad98',.65);}
+ const lx=dx+dw+fw*.095,ly=dy+fh*.22;
+ rect(c,lx-4,ly-5,8,10,'#192e39');rect(c,lx-2,ly-4,4,7,'#ffdea0');line(c,lx,ly-9,lx,ly+6,'#263d46',.7);rect(c,lx-5,ly-7,10,2,'#a0997b');
+ for(const u of [.25,.67]){
+  const ax=x+fw+side*u,ay=y+fh*.28-rise*u,sw=side*.2,drop=rise*.2,sh=fh*.32;
+  poly(c,[[ax-1,ay-2],[ax+sw+1,ay-drop-2],[ax+sw+1,ay-drop+sh+2],[ax-1,ay+sh+2]],'#172b38');
+  poly(c,[[ax+1,ay],[ax+sw-1,ay-drop],[ax+sw-1,ay-drop+sh],[ax+1,ay+sh]],morning?'#809194':'#435f70');
+  line(c,ax+sw*.5,ay-drop*.5,ax+sw*.5,ay+sh-drop*.5,'#233a44');line(c,ax,ay+sh*.5,ax+sw,ay+sh*.5-drop,'#243643');
+  line(c,ax-2,ay+sh+2,ax+sw+2,ay+sh-drop+2,'#9aa79e');
  }
- rect(c,dx+dw+4,dy+2,8,5,'#233848');rect(c,dx+dw+6,dy+3,1,3,'#c1bb9d');rect(c,dx+dw+8,dy+3,2,1,'#c1bb9d');
- // The eave and foundation cast contact shadows over the textured masonry.
- const shade=c.createLinearGradient(0,y+5,0,y+fh*.22);shade.addColorStop(0,'rgba(9,23,35,.48)');shade.addColorStop(1,'rgba(9,23,35,0)');c.fillStyle=shade;c.fillRect(x,y+5,fw,fh*.22);
- // Front stoop handrail, recessed vent and side-wall utility fittings.
- for(const railX of [dx-8,dx+dw+8]){
-  rect(c,railX,gy-10,1,16,'#213643');rect(c,railX-3,gy+1,1,9,'#304754');
-  line(c,railX,gy-10,railX-3,gy+1,'#8d9c9c',1);
+ drainpipe(c,x+fw+side-2,y-rise+3,gy-rise);
+ // Local occlusion stays attached to the eave and the wall/ground junction.
+ const shade=c.createLinearGradient(0,y+2,0,y+14);shade.addColorStop(0,'rgba(13,26,34,.5)');shade.addColorStop(1,'rgba(13,26,34,0)');c.fillStyle=shade;c.fillRect(x,y+2,fw,12);
+ rect(c,x,gy-2,fw,2,'#293b44');line(c,x-2,gy+2,x+fw+1,gy+2,'#8a9b95',.7);
+ // Iron railing along the terrace throws slanting shadows across the stone.
+ for(const [a,b] of [[w*.015,w*.18],[w*.78,w*.98]]){
+  for(let rx=a;rx<b;rx+=w*.026){castShadow(c,[[rx,terrace-1],[rx+1,terrace-1]],[lx,ly],.25,.18);rect(c,rx,terrace-h*.08,1,h*.08,'#253b43');rect(c,rx,terrace-h*.08,1,1,'#a9af99');}
+  line(c,a,terrace-h*.08,b,terrace-h*.08,'#81948b',1);
  }
- const ventX=x+fw*.15,ventY=gy-11;
- rect(c,ventX,ventY,fw*.18,5,'#1c303d');
- for(let vx=ventX+2;vx<ventX+fw*.18-1;vx+=3)rect(c,vx,ventY+1,1,3,'#6a7e86');
- drainpipe(c,x+fw+side-3,y-rise+4,gy-rise);
- // Narrow recessed windows on the return wall share its vanishing direction.
- for(const u of [.22,.65]){
-  const ax=x+fw+side*u,ay=y+fh*.3-rise*u,sw=side*.2,drop=rise*.2,sh=fh*.3;
-  poly(c,[[ax-1,ay-2],[ax+sw+1,ay-drop-2],[ax+sw+1,ay-drop+sh+2],[ax-1,ay+sh+2]],'#162c3b');
-  poly(c,[[ax+1,ay],[ax+sw-1,ay-drop],[ax+sw-1,ay-drop+sh],[ax+1,ay+sh]],morning?'#7c9299':'#496571');
-  line(c,ax+sw*.5,ay-drop*.5,ax+sw*.5,ay+sh-drop*.5,'#202f3c');
-  line(c,ax,ay+sh*.5,ax+sw,ay+sh*.5-drop,'#243643');
-  line(c,ax-2,ay+sh+2,ax+sw+2,ay+sh-drop+2,'#93a09e');
- }
- // Low boundary wall follows the stoop, leaving the door approach clear.
- wall(c,x-w*.12,gy-13,w*.1,18,41,morning);
- rect(c,x-w*.12-2,gy-15,w*.1+4,3,morning?'#a4aaa1':'#71858c');
- const postX=x-w*.12-1;rect(c,postX,gy-21,4,21,'#536976');rect(c,postX-1,gy-23,6,2,'#9aa59f');
- // Irregular damp stain under the sill, without random full-frame grain.
- c.save();c.globalAlpha=.12;
- for(let k=0;k<7;k++)rect(c,wx+k*ww/7,wy+wh+5,ww/10,3+hash(k+12)*8,'#172d39');
- c.restore();
- return {gy,door:{x:dx,y:dy,w:dw,h:dh},lights:[[wx+ww/2,wy+wh/2,ww*1.6],[lx,ly,fw*.32]],actorX:dx-13,actorY:gy+7};
+ // Near-camera masonry frames the lower corners with a softly focused cap.
+ c.save();c.filter='blur(.7px)';wall(c,-4,h*.95,w*.25,h*.1,32,morning);poly(c,[[-4,h*.95],[w*.05,h*.915],[w*.28,h*.94],[w*.25,h*.96]],'#6a7f81');wall(c,w*.9,h*.94,w*.12,h*.12,33,morning);c.restore();
+ return {gy,door:{x:dx,y:dy,w:dw,h:dh},lights:[[wx+ww/2,wy+wh/2,ww*1.7],[lx,ly,fw*.4]],actorX:dx-13,actorY:gy+6,
+  pools:[{x:w*.46,y:h*.91,rx:w*.17,ry:h*.027},{x:w*.69,y:h*.73,rx:w*.07,ry:h*.014},{x:w*.13,y:h*.88,rx:w*.075,ry:h*.018}]};
 }
 function streetSet(c,w,h,scene){
  const gy=h*.73;sky(c,w,h*.65,false);ground(c,w,h,h*.49,false);
+ // A distant stair landing makes the vanishing point a reachable place.
+ for(let i=0;i<7;i++){const sy=h*.44+i*h*.009,sw=w*(.08+i*.009);rect(c,w*.5-sw/2,sy,sw,h*.009,'#344b59');line(c,w*.5-sw/2,sy,w*.5+sw/2,sy,'#87948a',.55);}
+
  // Facades converge on a lit vanishing point; near buildings overlap the skyline.
  for(const side of [-1,1])for(let depth=0;depth<4;depth++){
   const f=(depth+1)/4,ww=w*(.06+f*.16),bh=h*(.15+f*.42),x=side<0?w*.43-w*.45*f-ww:w*.57+w*.45*f,base=h*.49+h*.19*f;
   wall(c,x,base-bh,ww,bh,depth+side*21);
+  if((depth+(side>0?1:0))%2===0){
+   plaster(c,x+2,base-bh+3,ww-4,bh*.45);
+   timber(c,x+ww*.48,base-bh+2,2,bh*.47,true,depth);
+   timber(c,x,base-bh*.51,ww,2,false,depth+5);
+   line(c,x+2,base-bh*.95,x+ww*.4,base-bh*.53,'#514d45',2);
+  }
+
   const inward=side<0?ww*.28:-ww*.28;
   sideWall(c,[[x+(side<0?ww:0),base-bh],[x+(side<0?ww:0)+inward,base-bh+bh*.15],[x+(side<0?ww:0)+inward,base-bh*.13],[x+(side<0?ww:0),base]],Math.max(5,Math.round(bh/5)),3);
   roof(c,x,base-bh,ww,bh*.12,false);
@@ -188,6 +214,7 @@ function streetSet(c,w,h,scene){
    rect(c,x+ww*.69,base-bh*.31,ww*.17,bh*.31,'#3a494e');
    rect(c,x+ww*.71,base-bh*.28,ww*.13,bh*.15,'#a59a78');
    rect(c,x+ww*.72,base-bh*.11,1,2,'#d9c297');
+   castShadow(c,[[x+ww*.03,base-bh*.32],[x+ww*.96,base-bh*.32]],[x-ww,base-bh*2],.12,.3);
    awning(c,x+ww*.05,base-bh*.4,ww*.9,bh*.08,scene==='neon'?'#6b5867':'#4b6970');
   }else{
    // A recessed door, lintel and a small balcony with thin ironwork.
@@ -230,20 +257,24 @@ function streetSet(c,w,h,scene){
  // Lamp on the right side of the walking plane.
  const lx=w*.73,ly=h*.4;
  rect(c,lx,ly,2,gy-ly,'#172b38');rect(c,lx-2,gy-2,6,4,'#6c8289');line(c,lx,ly,lx-9,ly-4,'#738991');rect(c,lx-13,ly-5,8,7,'#253b47');rect(c,lx-11,ly-4,4,5,'#ffe6a7');
- return {gy,lights:[[lx-9,ly, w*.2],[w*.19,h*.43,w*.13]],actorY:gy,actorX:w*.47};
+ // Contact shade beside the curbs; the walking lane remains readable.
+ poly(c,[[w*.405,h*.49],[w*.13,h],[w*.1,h],[w*.4,h*.49]],'rgba(15,30,41,.22)');
+ return {gy,lights:[[lx-9,ly, w*.2],[w*.19,h*.43,w*.13]],actorY:gy,actorX:w*.47,
+  pools:[{x:w*.52,y:h*.84,rx:w*.12,ry:h*.032},{x:w*.73,y:h*.77,rx:w*.08,ry:h*.021},{x:w*.22,y:h*.95,rx:w*.14,ry:h*.025}]};
 }
 function roomSet(c,w,h){
  rect(c,0,0,w,h,'#323b4b');
  poly(c,[[0,0],[w*.68,h*.08],[w*.68,h*.65],[0,h*.78]],'#48505a');
  poly(c,[[w*.68,h*.08],[w,0],[w,h*.78],[w*.68,h*.65]],'#293c4d');
  // Timber floorboards fan out from the room's vanishing point.
- rect(c,0,h*.65,w,h*.35,'#655f5b');
  const floorTop=h*.65,vx=w*.62;
  c.save();c.beginPath();c.moveTo(0,h*.78);c.lineTo(w*.68,floorTop);c.lineTo(w,h*.78);c.lineTo(w,h);c.lineTo(0,h);c.closePath();c.clip();
+ rect(c,0,h*.65,w,h*.35,'#655f5b');
  for(let i=-55;i<45;i++){
   const a=i*w*.075,b=(i+1)*w*.075,ta=vx+(a-vx)*.18,tb=vx+(b-vx)*.18;
   poly(c,[[ta,floorTop],[tb,floorTop],[b,h],[a,h]],['#756b60','#827263','#6f665e','#8a7766'][(i+60)%4]);
-  line(c,ta,floorTop,a,h,'#3e4246',.8);
+  line(c,ta,floorTop,a,h,'#3e4246',.6);
+  for(let k=1;k<4;k++){const u=k/4,start=ta+(tb-ta)*u,end=a+(b-a)*u;c.strokeStyle=k%2?'rgba(198,165,121,.15)':'rgba(37,37,40,.18)';c.lineWidth=.45;c.beginPath();c.moveTo(start,floorTop);c.quadraticCurveTo((start+end)*.5+Math.sin(i*7+k)*2,(floorTop+h)*.5,end,h);c.stroke();}
   for(let j=0;j<3;j++){
    const f=.3+j*.24+(i%2)*.08,y=floorTop+(h-floorTop)*f;
    line(c,ta+(a-ta)*f,y,tb+(b-tb)*f,y,'#45464a',.6);
@@ -281,11 +312,23 @@ function roomSet(c,w,h){
  rect(c,wx-3,wy-3,ww+6,wh+6,'#152b3d');c.save();c.beginPath();c.rect(wx,wy,ww,wh);c.clip();sky(c,w,h*.58,false);c.restore();
  rect(c,wx+ww*.5,wy,2,wh,'#8c9393');rect(c,wx,wy+wh*.5,ww,2,'#8c9393');rect(c,wx-3,wy+wh,ww+7,3,'#a4a398');
  for(const cx of [wx-7,wx+ww+3]){rect(c,cx,wy-4,6,wh+12,'#6b6a75');rect(c,cx+2,wy-4,1,wh+12,'#939091');}
+ // A woven runner, with a clean geometric border, sits on the floor plane.
+ const rug=[[w*.48,h*.77],[w*.75,h*.73],[w*.87,h*.91],[w*.5,h*.98]];
+ poly(c,rug,'#344959');
+ c.save();c.beginPath();rug.forEach(([xx,yy],i)=>i?c.lineTo(xx,yy):c.moveTo(xx,yy));c.closePath();c.clip();
+ for(let yy=h*.74;yy<h;yy+=1.6)line(c,w*.47,yy,w*.88,yy,'rgba(176,165,132,.12)',.45);
+ c.restore();
+ c.strokeStyle='#9b917b';c.lineWidth=1;c.beginPath();[[w*.5,h*.785],[w*.74,h*.75],[w*.84,h*.9],[w*.52,h*.955]].forEach(([xx,yy],i)=>i?c.lineTo(xx,yy):c.moveTo(xx,yy));c.closePath();c.stroke();
+ // Furniture occludes the window's cool light; the desk lamp remains a local warm pool.
+ castShadow(c,[[w*.19,h*.76],[w*.44,h*.72]],[w*.81,h*.35],.45,.25);
  const deskY=h*.69;poly(c,[[w*.13,deskY-8],[w*.39,deskY-15],[w*.47,deskY],[w*.19,deskY+8]],'#ac8f75');rect(c,w*.19,deskY+8,3,h*.16,'#403d42');rect(c,w*.43,deskY+1,3,h*.14,'#403d42');
+ // Projected tabletop grain and a solid front apron.
+ poly(c,[[w*.19,deskY+8],[w*.47,deskY],[w*.47,deskY+3],[w*.19,deskY+11]],'#635b51');
+ for(let k=0;k<8;k++){const f=k/8;line(c,w*(.13+.06*f),deskY-8+16*f,w*(.39+.08*f),deskY-15+15*f,'rgba(102,77,54,.38)',.5);}
  for(let i=0;i<4;i++)rect(c,w*.2+i*3,deskY-19,2,10,['#b6a083','#6b8390','#997984','#d3bd92'][i]);
  const lx=w*.35,ly=deskY-28;rect(c,lx,ly,2,25,'#c1a88b');poly(c,[[lx-7,ly],[lx-3,ly-9],[lx+5,ly-9],[lx+9,ly]],'#ead2a1');rect(c,lx-4,deskY-4,10,2,'#bda685');
  rect(c,w*.55,h*.73,23,4,'#9a8b7c');rect(c,w*.56,h*.73+4,2,10,'#384653');rect(c,w*.55+20,h*.73+4,2,10,'#384653');
- return {gy:h*.78,actorX:w*.59,actorY:h*.73,lights:[[lx,ly,w*.35],[wx+ww/2,wy+wh/2,w*.2]]};
+ return {gy:h*.78,pools:[],actorX:w*.59,actorY:h*.73,lights:[[lx,ly,w*.35],[wx+ww/2,wy+wh/2,w*.2]]};
 }
 export function drawDiorama(c,A,scene,playing,reduced,actor){
  if(!SETS.has(scene))return false;
@@ -294,10 +337,20 @@ export function drawDiorama(c,A,scene,playing,reduced,actor){
  if(!A.diorama||A.diorama.scene!==scene||A.diorama.w!==w||A.diorama.h!==h){
   const canvas=document.createElement('canvas');canvas.width=w*2;canvas.height=h*2;const cc=canvas.getContext('2d');cc.scale(2,2);
   const set=home?homeSet(cc,w,h,morning):scene==='room'?roomSet(cc,w,h):streetSet(cc,w,h,scene);
+  // Rebuilds dispose the preceding cache; no scene-sized buffers accumulate.
+  if(A.diorama){A.diorama.canvas.width=0;A.diorama.canvas.height=0;}
   // Local light pools are baked into the set, with broad low-contrast bounce.
   cc.save();cc.globalCompositeOperation='screen';
   for(const [lx,ly,rr] of set.lights){glow(cc,lx,set.gy+8,rr*.9,'rgba(212,168,107,.12)');}
   cc.restore();
+  puddles(cc,set.pools||[],set.lights,morning);
+  // Reflect the actual architecture into the wet mask, then release the temporary copy.
+  if(set.pools?.length){
+   const reflection=document.createElement('canvas');reflection.width=canvas.width;reflection.height=canvas.height;
+   reflection.getContext('2d').drawImage(canvas,0,0);
+   cc.save();wetPath(cc,set.pools);cc.clip();cc.globalAlpha=.22;cc.translate(0,set.gy*1.6);cc.scale(1,-.6);
+   cc.drawImage(reflection,0,0,w,h);cc.restore();reflection.width=0;reflection.height=0;
+  }
   A.diorama={canvas,w,h,scene,...set};
  }
  const D=A.diorama;
@@ -313,18 +366,24 @@ export function drawDiorama(c,A,scene,playing,reduced,actor){
   c.save();c.globalAlpha=open*.3;poly(c,[[d.x+leaf,D.gy+3],[d.x+d.w,D.gy+3],[d.x+d.w+w*.1,h],[d.x-w*.12,h]],'#f4cb8d');c.restore();
   if(playing&&!reduced)A.houseApproach=Math.min(1,A.houseApproach+(A.houseHurry?.012:.003));
  }
- for(const [lx,,radius] of D.lights)for(let i=0;i<12;i++){
-  const y=D.gy+3+(h-D.gy)*i/13,span=radius*(.15+hash(i)*.3),sway=Math.sin(t*.024+i)*2;
-  c.save();c.globalAlpha=.22*(1-i/14);rect(c,lx-span/2+sway,y,span,1,morning?'#f7e0b0':'#dfbd86');c.restore();
+ // Reflections shimmer only inside the same wet-surface mask as the cached pools.
+ if(D.pools?.length){
+  c.save();wetPath(c,D.pools);c.clip();
+  for(const pool of D.pools)for(let i=0;i<4;i++){
+   const yy=pool.y-pool.ry*.5+i*pool.ry*.3,span=pool.rx*(.2+hash(i)*.3);
+   c.globalAlpha=.08;rect(c,pool.x-span/2+Math.sin(t*.025+i)*2,yy,span,.5,'#b4ced3');
+  }
+  c.restore();
  }
  const approach=home?(morning||reduced?1:smooth(A.houseApproach)):1;
  if(playing&&!reduced)A.wanderer.walk+=.095;
  const x=home?D.actorX-(1-approach)*w*.19:scene==='room'?D.actorX:w*(.47+Math.sin(t*.002)*.11);
  const pose={walk:scene==='room'||scene==='storm'||reduced||home&&approach>.99?null:A.wanderer.walk,knock:home&&approach>.98?A.wanderer.knockArm:0,look:1,mood:morning?'smile':A.mood,warm:home?.85:.5,seated:scene==='room'||scene==='storm'};
  const actorP=p*1.1;
- // Directional cast shadow and a compressed reflection anchored at the feet.
- c.save();c.globalAlpha=.32;poly(c,[[x-6,D.actorY],[x+7,D.actorY],[x-w*.1,D.actorY+h*.1],[x-w*.14,D.actorY+h*.08]],'#122635');c.restore();
- if(scene!=='room'){c.save();c.beginPath();c.rect(0,D.actorY+2,w,h-D.actorY);c.clip();c.translate(0,D.actorY*1.33);c.scale(1,-.33);c.globalAlpha=.13;actor(x,D.actorY,actorP,pose);c.restore();}
+ // Ground shadow points away from the set's lamp, not a hard-coded direction.
+ const light=D.lights[D.lights.length-1],shadowX=Math.max(-w*.14,Math.min(w*.14,(x-light[0])*.55));
+ c.save();c.globalAlpha=.27;poly(c,[[x-5,D.actorY],[x+6,D.actorY],[x+shadowX+3,D.actorY+h*.08],[x+shadowX-7,D.actorY+h*.07]],'#122332');c.restore();
+ if(D.pools?.length){c.save();wetPath(c,D.pools);c.clip();c.translate(0,D.actorY*1.33);c.scale(1,-.33);c.globalAlpha=.16;actor(x,D.actorY,actorP,pose);c.restore();}
  actor(x,D.actorY,actorP,pose);
  if(scene==='room')rect(c,x+7,D.actorY-10,3,5,A.phoneGlow>.1?'#e4f4ec':'#849fa8');
  if(!morning&&scene!=='room'){
@@ -346,9 +405,5 @@ export function compositeDioramaLight(c,A,width,height){
  // Thin cool haze lies behind the focal ground plane; no full-frame blur.
  const haze=c.createLinearGradient(0,D.h*.35,0,D.h*.7);haze.addColorStop(0,'rgba(126,178,199,0)');haze.addColorStop(.5,'rgba(126,178,199,.08)');haze.addColorStop(1,'rgba(126,178,199,0)');c.fillStyle=haze;c.fillRect(0,D.h*.35,D.w,D.h*.35);
  c.globalCompositeOperation='source-over';
- // Foreground railing is a deliberately soft near-camera occluder.
- c.filter=`blur(${Math.max(1,D.w*.006)}px)`;
- poly(c,[[-5,D.h*.9],[D.w*.14,D.h*.97],[D.w*.14,D.h+5],[-5,D.h+5]],'rgba(9,23,35,.7)');
- poly(c,[[D.w*.91,D.h],[D.w+5,D.h*.89],[D.w+5,D.h+5]],'rgba(9,23,35,.65)');
  c.restore();
 }

@@ -61,14 +61,12 @@ function face(c,x,y,s,{time=0,look=0,mood='wist',warm=0,female=false}={}){
     }
   };
   const blink=((time+(female?73:0))%241+241)%241>233;
-  const pupil=look<-.3?0:1;
-  // Eye sockets remain fixed. Only the pupil moves within their two-pixel width.
-  for(const ex of [4,9]){
-    if(mood==='sad')feature(ex,7,2,1,palette.skinShade);
-    if(blink){feature(ex,9,2,1,'#634c4c');continue;}
-    feature(ex,8,2,1,female?'#493438':'#34313a');
-    feature(ex,9,2,1,'#dfc4aa');
-    feature(ex+pupil,9,1,1,female?'#674a42':'#3b434b');
+  // A single vertical stroke per eye avoids the old L-shaped eyelid/pupil cluster.
+  // The complete eye moves as one shape inside the skin mask.
+  const turn=look<-.3?-1:look>.3?1:0;
+  for(const ex of [5+turn,10+turn]){
+    if(blink){feature(ex,9,1,1,'#634c4c');continue;}
+    feature(ex,8,1,2,female?'#49373b':'#333039');
   }
   // Subdued cheek and lip colors keep tiny faces readable, without white eye blocks.
   if(female||mood==='smile'){
